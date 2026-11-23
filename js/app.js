@@ -252,7 +252,7 @@ const initialCurriculumItems = [
 ];
 
 const state = {
-  lang: 'id',
+  lang: 'en',
   currentUser: null, // STRICTLY NULL AT STARTUP -> MUST START AT LOGIN
   currentView: 'dashboard',
   plannerLayout: 'week', // 'day' | 'week' | 'month'
@@ -346,22 +346,68 @@ function getSelectableTutors() {
    ===================================================================== */
 const i18n = {
   id: {
+    'story.sectionAria': 'Tentang Plego STEM Future Skills',
+    'story.kicker': 'Belajar sambil bertumbuh',
+    'story.titlePrefix': 'Setiap rasa ingin tahu adalah ',
+    'story.titleHighlight': 'awal yang hebat.',
+    'story.description': 'Ruang belajar STEM Future Skills yang membantu guru, sekolah, dan keluarga merayakan setiap penemuan kecil anak.',
+    'story.sceneDiscover': 'Temukan',
+    'story.sceneDiscoverSub': 'hal baru',
+    'story.sceneGrow': 'Tumbuh',
+    'story.sceneGrowSub': 'setiap hari',
+    'story.hlMeaningful': 'Belajar bermakna',
+    'story.hlMeaningfulSub': 'Berangkat dari rasa ingin tahu anak',
+    'story.hlTogether': 'Tumbuh bersama',
+    'story.hlTogetherSub': 'Guru dan keluarga dalam satu ruang',
     'login.subtitle': 'Future Skill STEM Platform · Masuk Akun Anda',
+    'login.tagline': 'Growing minds that think, build and solve.',
     'login.email': 'Email Akun Terdaftar:',
-    'login.password': 'Kata Sandi (Password):',
+    'login.password': 'Kata Sandi:',
     'login.reset': 'Lupa Sandi?',
     'login.btn': 'Masuk ke Ruang Kerja',
     'login.quickDemo': 'Akses Demo Cepat 1-Klik (Deteksi Peran Otomatis):',
     'login.demoAdmin': 'Admin',
     'login.demoTutor': 'Tutor',
     'login.demoParent': 'Ortu',
-    'login.tabStaff': 'Pendidik / Admin',
-    'login.tabParent': 'Orang Tua Murid',
+    'login.tabStaff': 'Pendidik / Staf',
+    'login.tabParent': 'Portal Orang Tua',
     'login.parentPhone': 'Nomor Handphone (WhatsApp):',
-    'login.parentPin': 'PIN Masuk Orang Tua (4-6 Digit):',
-    'login.parentBtn': 'Masuk ke Portal Portofolio',
+    'login.parentPin': 'Kata Sandi:',
+    'login.parentBtn': 'Masuk ke Portal Orang Tua',
+    'login.identifier': 'Email atau Nomor Handphone',
+    'login.identifierPlaceholder': 'mis. parent@email.com atau 08123456789',
+    'login.identifierHelp': 'Gunakan email atau nomor HP yang terdaftar di sekolah anak Anda.',
+    'login.forgotPassword': 'Lupa kata sandi?',
+    'login.passwordPlaceholder': 'Masukkan kata sandi akun Anda',
+    'login.signInBtn': 'Masuk ke Portal Orang Tua',
+    'login.staffEmail': 'Email Staf Terdaftar',
+    'login.staffSignInBtn': 'Masuk ke Ruang Pendidik',
+    'login.demoTesting': 'Akun Pengujian Demo',
+    'login.demoParentBtn': 'Orang Tua',
+    'login.demoTutorBtn': 'Pendidik',
+    'login.demoAdminBtn': 'Admin',
+    'nav.editProfile': 'Pengaturan Akun & Kata Sandi',
+    'parentProfile.title': 'Pengaturan Akun & Kata Sandi Orang Tua',
+    'parentProfile.subtitle': 'Perbarui nama profil, kontak, dan kata sandi Anda',
+    'parentProfile.childLabel': 'Siswa / Anak Terhubung:',
+    'parentProfile.nameLabel': 'Nama Lengkap Orang Tua / Wali:',
+    'parentProfile.emailLabel': 'Alamat Email (Disarankan untuk Pemulihan):',
+    'parentProfile.emailHelp': 'Menambahkan email memudahkan pemulihan kata sandi dan rangkuman belajar.',
+    'parentProfile.phoneLabel': 'Nomor Handphone / WhatsApp:',
+    'parentProfile.securityTitle': 'Ganti Kata Sandi (Opsional)',
+    'parentProfile.securitySubtitle': 'Kosongkan jika tidak ingin mengubah kata sandi.',
+    'parentProfile.currentPassLabel': 'Kata Sandi Saat Ini:',
+    'parentProfile.newPassLabel': 'Kata Sandi Baru:',
+    'parentProfile.confirmPassLabel': 'Konfirmasi Kata Sandi Baru:',
+    'parentProfile.saveBtn': 'Simpan Perubahan',
+    'forgot.title': 'Bantuan Pemulihan Akun',
+    'forgot.subtitle': 'Atur ulang kata sandi atau dapatkan bantuan dari pihak sekolah',
+    'forgot.inputLabel': 'Masukkan Email atau Nomor HP Terdaftar:',
+    'forgot.inputPlaceholder': 'mis. parent@email.com atau 08123456789',
+    'forgot.submitBtn': 'Periksa Akun',
     'nav.tutors': 'Manajemen Tutor',
     'nav.manageAccounts': 'Kelola Akun',
+    'adminMgmt.eyebrow': 'Manajemen Akses & Pengguna Plego',
     'nav.admins': 'Add Admin',
     'nav.tutorsTab': 'Add Tutor',
     'tutors.eyebrow': 'Pendidik & Tutor STEM Plego',
@@ -524,7 +570,21 @@ const i18n = {
     'level.mastered': 'Menguasai'
   },
   en: {
+    'story.sectionAria': 'About Plego STEM Future Skills',
+    'story.kicker': 'Learning through growing',
+    'story.titlePrefix': 'Every curiosity is a ',
+    'story.titleHighlight': 'great beginning.',
+    'story.description': 'A STEM Future Skills learning space that helps educators, schools, and families celebrate every child\'s discovery.',
+    'story.sceneDiscover': 'Discover',
+    'story.sceneDiscoverSub': 'new wonders',
+    'story.sceneGrow': 'Grow',
+    'story.sceneGrowSub': 'every day',
+    'story.hlMeaningful': 'Meaningful learning',
+    'story.hlMeaningfulSub': 'Rooted in children\'s innate curiosity',
+    'story.hlTogether': 'Growing together',
+    'story.hlTogetherSub': 'Educators and families in one space',
     'login.subtitle': 'Future Skill STEM Platform · Sign In to Your Account',
+    'login.tagline': 'Growing minds that think, build and solve.',
     'login.email': 'Registered Email Address:',
     'login.password': 'Password:',
     'login.reset': 'Forgot password?',
@@ -533,11 +593,53 @@ const i18n = {
     'login.demoAdmin': 'Admin',
     'login.demoTutor': 'Tutor',
     'login.demoParent': 'Parent',
+    'login.tabStaff': 'Educator / Staff',
+    'login.tabParent': 'Parent Portal',
+    'login.parentPhone': 'Mobile Phone Number (WhatsApp):',
+    'login.parentPin': 'Password:',
+    'login.parentBtn': 'Sign In to Parent Portal',
+    'login.identifier': 'Email or Mobile Phone Number',
+    'login.identifierPlaceholder': 'e.g. parent@email.com or 08123456789',
+    'login.identifierHelp': 'Use the email or phone number registered with your child\'s school.',
+    'login.forgotPassword': 'Forgot password?',
+    'login.passwordPlaceholder': 'Enter your account password',
+    'login.signInBtn': 'Sign In to Parent Portal',
+    'login.staffEmail': 'Registered Staff Email',
+    'login.staffSignInBtn': 'Sign In to Educator Workspace',
+    'login.demoTesting': 'Developer Testing Accounts',
+    'login.demoParentBtn': 'Parent',
+    'login.demoTutorBtn': 'Educator',
+    'login.demoAdminBtn': 'Admin',
+    'nav.editProfile': 'Account Settings & Password',
+    'parentProfile.title': 'Parent Account & Security Settings',
+    'parentProfile.subtitle': 'Update your profile name, contact info, and password',
+    'parentProfile.childLabel': 'Linked Student / Child:',
+    'parentProfile.nameLabel': 'Parent / Guardian Full Name:',
+    'parentProfile.emailLabel': 'Email Address (Recommended for Recovery):',
+    'parentProfile.emailHelp': 'Adding an email enables direct password reset and learning summaries.',
+    'parentProfile.phoneLabel': 'Mobile Phone / WhatsApp Number:',
+    'parentProfile.securityTitle': 'Change Password (Optional)',
+    'parentProfile.securitySubtitle': 'Leave these fields blank if you do not want to change your password.',
+    'parentProfile.currentPassLabel': 'Current Password:',
+    'parentProfile.newPassLabel': 'New Password:',
+    'parentProfile.confirmPassLabel': 'Confirm New Password:',
+    'parentProfile.saveBtn': 'Save Changes',
+    'forgot.title': 'Account Recovery Assistance',
+    'forgot.subtitle': 'Reset your password or get assistance from school support',
+    'forgot.inputLabel': 'Enter your Registered Email or Phone Number:',
+    'forgot.inputPlaceholder': 'e.g. parent@email.com or 08123456789',
+    'forgot.submitBtn': 'Check Account',
     'topbar.currentClass': 'Class view:',
     'nav.dashboard': 'Dashboard',
     'nav.manageAccounts': 'Manage Accounts',
+    'adminMgmt.eyebrow': 'Plego User Access & Management',
     'nav.admins': 'Add Admin',
     'nav.tutorsTab': 'Add Tutor',
+    'tutors.eyebrow': 'Plego STEM Educators & Tutors',
+    'tutors.title': 'Tutor Directory & Registration',
+    'tutors.subtitle': 'Manage Plego STEM educator tutors. Registered tutors are stored in Supabase and can be assigned to class schedules.',
+    'tutors.addBtn': 'Add New Tutor',
+    'tutors.listTitle': 'Registered Tutors List',
     'nav.curriculum': 'Plego Curriculum v3.2',
     'nav.activities': 'Activity Library',
     'nav.planner': 'Lesson Planner',
@@ -718,14 +820,21 @@ function switchLoginTab(type) {
 
   if (!staffTab || !parentTab || !staffForm || !parentForm) return;
 
+  const activeClasses = 'flex-1 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 bg-[#17233F] text-white shadow-2xs';
+  const inactiveClasses = 'flex-1 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 text-slate-600 hover:text-[#17233F]';
+
   if (type === 'parent') {
-    staffTab.className = 'flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 text-forest-light hover:text-forest';
-    parentTab.className = 'flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-white text-forest shadow-soft';
+    parentTab.className = activeClasses;
+    staffTab.className = inactiveClasses;
+    parentTab.setAttribute('aria-selected', 'true');
+    staffTab.setAttribute('aria-selected', 'false');
     staffForm.classList.add('hidden');
     parentForm.classList.remove('hidden');
   } else {
-    staffTab.className = 'flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-white text-forest shadow-soft';
-    parentTab.className = 'flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 text-forest-light hover:text-forest';
+    staffTab.className = activeClasses;
+    parentTab.className = inactiveClasses;
+    staffTab.setAttribute('aria-selected', 'true');
+    parentTab.setAttribute('aria-selected', 'false');
     parentForm.classList.add('hidden');
     staffForm.classList.remove('hidden');
   }
@@ -740,29 +849,35 @@ function normalizePhoneNumber(phone) {
 
 async function handleParentLoginSubmit(e) {
   if (e && e.preventDefault) e.preventDefault();
-  const phoneInput = document.getElementById('login-parent-phone').value.trim();
-  const pinInput = document.getElementById('login-parent-pin').value.trim();
+  const rawIdentifier = document.getElementById('login-parent-phone').value.trim();
+  const passwordInput = document.getElementById('login-parent-pin').value.trim();
 
-  if (!phoneInput || !pinInput) {
-    showToast(state.lang === 'id' ? 'Masukkan nomor HP dan PIN Anda.' : 'Please enter your phone number and PIN.', '⚠️');
+  if (!rawIdentifier || !passwordInput) {
+    showToast(state.lang === 'id'
+      ? 'Masukkan email/nomor HP dan kata sandi Anda.'
+      : 'Please enter your email or phone number and password.', '⚠️');
     return;
   }
 
-  const cleanPhone = normalizePhoneNumber(phoneInput);
+  // Detect whether identifier is email or phone number
+  const isEmail = rawIdentifier.includes('@');
+  const cleanPhone = isEmail ? '' : normalizePhoneNumber(rawIdentifier);
+
   const submitBtn = document.getElementById('login-parent-submit-btn');
   if (submitBtn) {
     submitBtn.disabled = true;
-    submitBtn.textContent = state.lang === 'id' ? 'Memverifikasi...' : 'Verifying...';
+    submitBtn.innerHTML = `<span>${state.lang === 'id' ? 'Memverifikasi...' : 'Verifying...'}</span>`;
   }
 
   try {
-    // Query parents with joined relation to students, classes, and schools
-    const { data: parentRows, error } = await sb
+    // Build query: search by email OR phone_number
+    let query = sb
       .from('parents')
       .select(`
             id,
             parent_name,
             phone_number,
+            email,
             pin,
             student_id,
             students (
@@ -780,27 +895,43 @@ async function handleParentLoginSubmit(e) {
                 )
               )
             )
-          `)
-      .or(`phone_number.eq.${cleanPhone},phone_number.eq.${phoneInput}`);
+          `);
+
+    if (isEmail) {
+      query = query.ilike('email', rawIdentifier);
+    } else {
+      query = query.or(`phone_number.eq.${cleanPhone},phone_number.eq.${rawIdentifier}`);
+    }
+
+    const { data: parentRows, error } = await query;
 
     if (error) throw error;
 
     if (!parentRows || parentRows.length === 0) {
-      showToast(
-        state.lang === 'id'
-          ? 'Nomor HP tidak terdaftar. Pastikan nomor HP sesuai dengan yang didaftarkan pihak sekolah.'
-          : 'Phone number is not registered. Please ensure it matches school records.',
-        '⚠️'
-      );
+      if (isEmail) {
+        showToast(
+          state.lang === 'id'
+            ? 'Email tidak terdaftar. Coba masuk dengan nomor HP, atau hubungi sekolah.'
+            : 'Email not registered. Try your phone number, or contact your school.',
+          '⚠️'
+        );
+      } else {
+        showToast(
+          state.lang === 'id'
+            ? 'Nomor HP tidak terdaftar. Pastikan nomor HP sesuai dengan yang didaftarkan pihak sekolah.'
+            : 'Phone number is not registered. Please ensure it matches school records.',
+          '⚠️'
+        );
+      }
       return;
     }
 
-    const validMatches = parentRows.filter(p => String(p.pin || '').trim() === pinInput);
+    const validMatches = parentRows.filter(p => String(p.pin || '').trim() === passwordInput);
     if (validMatches.length === 0) {
       showToast(
         state.lang === 'id'
-          ? 'PIN salah. Silakan periksa kembali 4-6 digit PIN Anda.'
-          : 'Incorrect PIN. Please recheck your PIN.',
+          ? 'Kata sandi salah. Pastikan kata sandi Anda sesuai (default: Untukmasadepan).'
+          : 'Incorrect password. Please check your password (default: Untukmasadepan).',
         '⚠️'
       );
       return;
@@ -904,6 +1035,8 @@ async function handleParentLoginSubmit(e) {
     executeLogin({
       id: validMatches[0].id,
       phone: validMatches[0].phone_number,
+      pin: validMatches[0].pin || passwordInput,
+      email: validMatches[0].email || (isEmail ? rawIdentifier : ''),
       name: parentName,
       role: 'parent',
       childStudentIds: childStudentIds,
@@ -1020,22 +1153,30 @@ window.switchLoginTab = switchLoginTab;
 window.handleParentLoginSubmit = handleParentLoginSubmit;
 window.handleLoginSubmit = handleLoginSubmit;
 
+// Unified router used by both login forms
+function handleUnifiedLoginSubmit(event, role) {
+  if (event) event.preventDefault();
+  if (role === 'parent') return handleParentLoginSubmit(event);
+  return handleLoginSubmit(event);
+}
+window.handleUnifiedLoginSubmit = handleUnifiedLoginSubmit;
+
 async function quickLoginDemo(role) {
   if (role === 'parent') {
     switchLoginTab('parent');
     let demoPhone = '081234567890';
-    let demoPin = '1234';
+    let demoPassword = 'Untukmasadepan';
     try {
       const { data } = await sb.from('parents').select('phone_number, pin').limit(1);
       if (data && data.length > 0 && data[0].phone_number) {
         demoPhone = data[0].phone_number;
-        demoPin = data[0].pin || '1234';
+        demoPassword = data[0].pin || 'Untukmasadepan';
       }
     } catch (e) {
       console.warn('[Demo] fallback parent login:', e);
     }
     document.getElementById('login-parent-phone').value = demoPhone;
-    document.getElementById('login-parent-pin').value = demoPin;
+    document.getElementById('login-parent-pin').value = demoPassword;
     await handleParentLoginSubmit({ preventDefault() { } });
     return;
   }
@@ -1058,6 +1199,386 @@ function showResetPasswordHelp() {
     ? 'Hubungi administrator untuk mengatur ulang kata sandi.'
     : 'Contact an administrator to reset your password.', '🔑');
 }
+
+/* ===================================================================
+   PARENT PROFILE MODAL — open, populate, save
+   =================================================================== */
+function openParentProfileModal() {
+  const user = state.currentUser;
+  if (!user || user.role !== 'parent') return;
+
+  const student = (state.allStudents || state.students || [])[0] || null;
+
+  // Fill child info
+  const childDisplay = document.getElementById('parent-profile-child-display');
+  const schoolDisplay = document.getElementById('parent-profile-school-display');
+  if (childDisplay) childDisplay.textContent = student?.name || '—';
+  if (schoolDisplay) schoolDisplay.textContent = student?.schoolName || student?.className || '—';
+
+  // Fill profile fields from state
+  const nameInput = document.getElementById('parent-profile-name');
+  const emailInput = document.getElementById('parent-profile-email');
+  const phoneInput = document.getElementById('parent-profile-phone');
+  if (nameInput) nameInput.value = user.name || '';
+  if (emailInput) emailInput.value = user.email || '';
+  if (phoneInput) phoneInput.value = user.phone || '';
+
+  // Clear password fields
+  const fields = ['parent-profile-current-pin', 'parent-profile-new-pin', 'parent-profile-confirm-pin'];
+  fields.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+
+  openModal('modal-parent-profile');
+}
+window.openParentProfileModal = openParentProfileModal;
+
+async function handleSaveParentProfile(event) {
+  if (event) event.preventDefault();
+  const user = state.currentUser;
+  if (!user || user.role !== 'parent') return;
+
+  const newName  = (document.getElementById('parent-profile-name')?.value || '').trim();
+  const newEmail = (document.getElementById('parent-profile-email')?.value || '').trim().toLowerCase();
+  const newPhone = (document.getElementById('parent-profile-phone')?.value || '').trim();
+  const currentPin = document.getElementById('parent-profile-current-pin')?.value || '';
+  const newPin     = document.getElementById('parent-profile-new-pin')?.value || '';
+  const confirmPin = document.getElementById('parent-profile-confirm-pin')?.value || '';
+
+  if (!newName) {
+    showToast(state.lang === 'id' ? 'Nama tidak boleh kosong.' : 'Name cannot be empty.', '⚠️');
+    return;
+  }
+  if (!newPhone) {
+    showToast(state.lang === 'id' ? 'Nomor HP tidak boleh kosong.' : 'Phone number cannot be empty.', '⚠️');
+    return;
+  }
+
+  // Email format validation (if provided)
+  if (newEmail) {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    if (!emailRegex.test(newEmail)) {
+      showToast(
+        state.lang === 'id'
+          ? 'Format email tidak valid. Masukkan email yang benar (contoh: user@example.com).'
+          : 'Invalid email format. Please enter a valid email address (e.g. user@example.com).',
+        '⚠️'
+      );
+      return;
+    }
+  }
+
+  // Password change validation
+  let changingPassword = false;
+  if (currentPin || newPin || confirmPin) {
+    changingPassword = true;
+    if (!currentPin) {
+      showToast(state.lang === 'id' ? 'Masukkan kata sandi saat ini.' : 'Enter your current password.', '⚠️');
+      return;
+    }
+    if (newPin.length < 4) {
+      showToast(state.lang === 'id' ? 'Kata sandi baru minimal 4 karakter.' : 'New password must be at least 4 characters.', '⚠️');
+      return;
+    }
+    if (newPin !== confirmPin) {
+      showToast(state.lang === 'id' ? 'Konfirmasi kata sandi tidak cocok.' : 'Password confirmation does not match.', '⚠️');
+      return;
+    }
+  }
+
+  const submitBtn = document.getElementById('parent-profile-submit-btn');
+  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = state.lang === 'id' ? 'Menyimpan...' : 'Saving...'; }
+
+  try {
+    const cleanOldPhone = normalizePhoneNumber(user.phone || '');
+    const cleanNewPhone = normalizePhoneNumber(newPhone);
+
+    // 1. Locate current parent records in Supabase
+    let query = sb.from('parents').select('id, parent_name, phone_number, pin, email, auth_id, student_id');
+    const orFilters = [];
+    if (user.id && !String(user.id).startsWith('mock-')) {
+      orFilters.push(`id.eq.${user.id}`);
+    }
+    if (cleanOldPhone) {
+      orFilters.push(`phone_number.eq.${cleanOldPhone}`);
+      orFilters.push(`phone_number.eq.${user.phone}`);
+    }
+    if (cleanNewPhone) {
+      orFilters.push(`phone_number.eq.${cleanNewPhone}`);
+    }
+    if (user.email) {
+      orFilters.push(`email.ilike.${user.email}`);
+    }
+
+    if (orFilters.length > 0) {
+      query = query.or(orFilters.join(','));
+    }
+
+    const { data: rows, error: fetchErr } = await query.limit(10);
+    if (fetchErr) throw fetchErr;
+
+    // Check if running on mock/demo without DB records
+    if (!rows || rows.length === 0) {
+      if (String(user.id || '').startsWith('mock-')) {
+        throw new Error(
+          state.lang === 'id'
+            ? 'Akun demo ini tidak terhubung ke baris database Supabase. Silakan login menggunakan akun orang tua resmi.'
+            : 'This demo account is not linked to a Supabase database record. Please log in with a registered parent account.'
+        );
+      }
+      throw new Error(
+        state.lang === 'id'
+          ? 'Data akun orang tua tidak ditemukan di database.'
+          : 'Parent account record was not found in the database.'
+      );
+    }
+
+    // 2. If changing password, verify that currentPin matches DB or current state password
+    if (changingPassword) {
+      const pinMatches = rows.some(r => {
+        const storedPin = String(r.pin || '').trim();
+        return storedPin === currentPin || (!storedPin && currentPin === 'Untukmasadepan');
+      });
+      const statePinMatches = user.pin && String(user.pin).trim() === currentPin;
+      const defaultPinMatches = (!user.pin || user.pin === 'Untukmasadepan') && currentPin === 'Untukmasadepan';
+
+      if (!pinMatches && !statePinMatches && !defaultPinMatches) {
+        showToast(
+          state.lang === 'id'
+            ? 'Kata sandi saat ini salah. Pastikan kata sandi sesuai (default: Untukmasadepan).'
+            : 'Current password is incorrect. Please verify your current password.',
+          '⚠️'
+        );
+        return;
+      }
+    }
+
+    // 3. Build update payload
+    const updatePayload = {
+      parent_name: newName,
+      phone_number: cleanNewPhone || newPhone,
+    };
+    if (newEmail) updatePayload.email = newEmail;
+    if (changingPassword) updatePayload.pin = newPin;
+
+    // 4. Update all matching parent rows and verify with .select()
+    const parentIds = rows.map(r => r.id);
+    const { data: updatedRows, error: updateErr } = await sb
+      .from('parents')
+      .update(updatePayload)
+      .in('id', parentIds)
+      .select('id, parent_name, phone_number, email, pin');
+
+    if (updateErr) throw updateErr;
+
+    if (!updatedRows || updatedRows.length === 0) {
+      throw new Error(
+        state.lang === 'id'
+          ? 'Gagal memperbarui data di database (0 baris diperbarui). Periksa izin RLS tabel public.parents di Supabase.'
+          : 'Database update failed (0 rows affected). Check RLS policies on public.parents in Supabase.'
+      );
+    }
+
+    // 5. Update application state
+    state.currentUser.name = newName;
+    if (newEmail) state.currentUser.email = newEmail;
+    state.currentUser.phone = cleanNewPhone || newPhone;
+    if (changingPassword) state.currentUser.pin = newPin;
+
+    // Refresh UI name fields
+    const userDisplayName = document.getElementById('user-display-name');
+    const dropdownFullName = document.getElementById('dropdown-full-name');
+    const dashGreeting = document.getElementById('dash-greeting-name');
+    const avatarInitials = document.getElementById('user-avatar-initials');
+    if (userDisplayName) userDisplayName.textContent = newName;
+    if (dropdownFullName) dropdownFullName.textContent = newName;
+    if (dashGreeting) dashGreeting.textContent = newName.split(' ')[0];
+    if (avatarInitials) avatarInitials.textContent = getInitials(newName);
+
+    // Synchronize state.parents cache if present
+    if (state.parents && Array.isArray(state.parents)) {
+      state.parents.forEach(p => {
+        if (parentIds.includes(p.id) || (cleanOldPhone && p.phone_number === cleanOldPhone)) {
+          p.parent_name = newName;
+          p.phone_number = cleanNewPhone || newPhone;
+          if (newEmail) p.email = newEmail;
+          if (changingPassword) p.pin = newPin;
+        }
+      });
+    }
+
+    closeModal('modal-parent-profile');
+    showToast(
+      state.lang === 'id'
+        ? 'Profil berhasil diperbarui dan tersimpan di database!'
+        : 'Profile updated and saved to database successfully!',
+      '✅'
+    );
+  } catch (err) {
+    console.error('[Supabase] handleSaveParentProfile error:', err);
+    showToast(
+      `${state.lang === 'id' ? 'Gagal menyimpan profil' : 'Failed to save profile'}: ${err.message || err}`,
+      '❌'
+    );
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = `<span data-i18n="parentProfile.saveBtn">${state.lang === 'id' ? 'Simpan Perubahan' : 'Save Changes'}</span>`;
+    }
+  }
+}
+window.handleSaveParentProfile = handleSaveParentProfile;
+
+/* ===================================================================
+   FORGOT PASSWORD MODAL — open & look up
+   =================================================================== */
+function openForgotPasswordModal() {
+  const container = document.getElementById('forgot-result-container');
+  if (container) {
+    container.classList.add('hidden');
+    container.innerHTML = '';
+  }
+  const input = document.getElementById('forgot-account-identifier');
+  if (input) input.value = '';
+  const submitBtn = document.getElementById('forgot-submit-btn');
+  if (submitBtn) {
+    submitBtn.disabled = false;
+    submitBtn.textContent = state.lang === 'id' ? 'Periksa Akun' : 'Check Account';
+  }
+  openModal('modal-forgot-password');
+}
+window.openForgotPasswordModal = openForgotPasswordModal;
+
+async function handleForgotPasswordLookup() {
+  const identifier = (document.getElementById('forgot-account-identifier')?.value || '').trim();
+  const container = document.getElementById('forgot-result-container');
+  const submitBtn = document.getElementById('forgot-submit-btn');
+
+  if (!identifier) {
+    showToast(state.lang === 'id' ? 'Masukkan email atau nomor HP terdaftar.' : 'Enter your registered email or phone number.', '⚠️');
+    return;
+  }
+
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = state.lang === 'id' ? 'Memeriksa...' : 'Checking...';
+  }
+
+  try {
+    const isEmail = identifier.includes('@');
+    const cleanPhone = isEmail ? '' : normalizePhoneNumber(identifier);
+
+    let query = sb.from('parents').select('id, parent_name, email, phone_number');
+    if (isEmail) {
+      query = query.ilike('email', identifier);
+    } else {
+      query = query.or(`phone_number.eq.${cleanPhone},phone_number.eq.${identifier}`);
+    }
+    let { data: rows, error } = await query.limit(3);
+    if (error) {
+      if (error.message && error.message.includes('email') && cleanPhone) {
+        const fallback = await sb.from('parents').select('id, parent_name, phone_number')
+          .or(`phone_number.eq.${cleanPhone},phone_number.eq.${identifier}`).limit(3);
+        if (fallback.data) {
+          rows = fallback.data;
+          error = null;
+        } else {
+          throw error;
+        }
+      } else {
+        throw error;
+      }
+    }
+
+    if (!rows || rows.length === 0) {
+      container.className = 'p-4 rounded-2xl text-xs space-y-2 border bg-red-50 border-red-200 text-red-800';
+      container.innerHTML = `
+        <p class="font-bold">${state.lang === 'id' ? 'Akun Tidak Ditemukan' : 'Account Not Found'}</p>
+        <p class="leading-relaxed">${state.lang === 'id'
+          ? 'Pastikan Anda memasukkan email atau nomor HP yang terdaftar di sekolah anak Anda.'
+          : 'Please make sure you entered the email or phone number registered with your child’s school.'}</p>
+        <p class="text-[11px] text-red-700 leading-relaxed">${state.lang === 'id'
+          ? 'Bila Anda membutuhkan bantuan, silakan hubungi langsung pihak Plego atau sekolah anak Anda.'
+          : 'If you need assistance, please contact Plego support or your child’s school directly.'}</p>
+      `;
+      container.classList.remove('hidden');
+      return;
+    }
+
+    const matchedParent = rows.find(r => r.email && r.email.trim() !== '') || rows[0];
+    const parentName = matchedParent.parent_name || (state.lang === 'id' ? 'Orang Tua' : 'Parent');
+    const rawEmail = (matchedParent.email || '').trim();
+    const rawPhone = (matchedParent.phone_number || '').trim();
+
+    let maskedEmail = '';
+    if (rawEmail && rawEmail.includes('@')) {
+      const [u, d] = rawEmail.split('@');
+      maskedEmail = (u && d) ? (u.substring(0, 2) + '***@' + d) : rawEmail;
+    }
+
+    let maskedPhone = '';
+    if (rawPhone && rawPhone.length > 6) {
+      maskedPhone = rawPhone.substring(0, 4) + '****' + rawPhone.substring(rawPhone.length - 3);
+    } else if (rawPhone) {
+      maskedPhone = rawPhone;
+    }
+
+    const contactItems = [];
+    if (maskedPhone) {
+      contactItems.push(state.lang === 'id' ? `No. HP: <strong>${escapeHTML(maskedPhone)}</strong>` : `Phone: <strong>${escapeHTML(maskedPhone)}</strong>`);
+    }
+    if (maskedEmail) {
+      contactItems.push(state.lang === 'id' ? `Email: <strong>${escapeHTML(maskedEmail)}</strong>` : `Email: <strong>${escapeHTML(maskedEmail)}</strong>`);
+    }
+
+    const contactLine = contactItems.length > 0
+      ? `<p class="leading-relaxed text-slate-700">${state.lang === 'id' ? 'Kontak terdaftar: ' : 'Registered contact: '}${contactItems.join(' · ')}</p>`
+      : '';
+
+    container.className = 'p-4 rounded-2xl text-xs space-y-2.5 border bg-emerald-50 border-emerald-200 text-emerald-950';
+    container.innerHTML = `
+      <div class="flex items-center gap-1.5 font-bold text-emerald-900 text-sm">
+        <span>✓</span>
+        <span>${state.lang === 'id' ? `Akun Ditemukan: ${escapeHTML(parentName)}` : `Account Found: ${escapeHTML(parentName)}`}</span>
+      </div>
+      ${contactLine}
+      <p class="leading-relaxed text-slate-800">
+        ${state.lang === 'id'
+          ? 'Untuk bantuan pemulihan atau pengaturan ulang kata sandi akun ini, silakan hubungi langsung pihak Plego atau sekolah anak Anda.'
+          : 'To reset your password or recover access to this account, please contact Plego support or your child’s school directly.'}
+      </p>
+      <p class="text-[11px] text-emerald-800 pt-1.5 border-t border-emerald-200/60 leading-relaxed">
+        ${state.lang === 'id'
+          ? 'Tim kami akan dengan senang hati membantu Anda mendapatkan kembali akses ke portal ini.'
+          : 'Our team will be glad to assist you in regaining access to this portal.'}
+      </p>
+    `;
+    container.classList.remove('hidden');
+  } catch (err) {
+    console.error('[ForgotPassword] lookup error:', err);
+    if (container) {
+      container.className = 'p-4 rounded-2xl text-xs space-y-2 border bg-red-50 border-red-200 text-red-800';
+      container.innerHTML = `<p>${state.lang === 'id' ? 'Terjadi kendala saat memeriksa akun. Silakan coba kembali.' : 'An error occurred while checking your account. Please try again.'}</p>`;
+      container.classList.remove('hidden');
+    }
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = state.lang === 'id' ? 'Periksa Akun' : 'Check Account';
+    }
+  }
+}
+window.handleForgotPasswordLookup = handleForgotPasswordLookup;
+
+function toggleParentPasswordVisibility() {
+  const input = document.getElementById('login-parent-pin');
+  if (!input) return;
+  const isVisible = input.type === 'text';
+  input.type = isVisible ? 'password' : 'text';
+  const eyeOpen   = document.getElementById('eye-icon-parent-open');
+  const eyeClosed = document.getElementById('eye-icon-parent-closed');
+  if (eyeOpen)   eyeOpen.classList.toggle('hidden', !isVisible);
+  if (eyeClosed) eyeClosed.classList.toggle('hidden', isVisible);
+}
+window.toggleParentPasswordVisibility = toggleParentPasswordVisibility;
 
 function togglePasswordVisibility(inputId = 'login-password', buttonEl = null) {
   const input = document.getElementById(inputId);
@@ -1132,6 +1653,9 @@ function configureRolePrivacy(role) {
     document.getElementById('parent-preview-picker-wrap').classList.add('hidden');
     badgeAppMode.textContent = state.lang === 'id' ? 'Portal Orang Tua' : 'Parent Portal';
     badgeAppMode.className = 'text-xs uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-sunshine-light text-sunshine-dark font-bold';
+    // Show Account Settings button in dropdown for parents
+    const parentSettingsBtn = document.getElementById('dropdown-parent-settings-btn');
+    if (parentSettingsBtn) parentSettingsBtn.classList.remove('hidden');
     nav.innerHTML = `
           <button onclick="navigateTo('parentHub')" id="nav-parentHub" class="nav-item active border-b-2 border-sage text-sage px-4 py-3 flex items-center gap-2 whitespace-nowrap">
             <span>${t('nav.parentPortal')}</span>
@@ -1166,6 +1690,10 @@ function configureRolePrivacy(role) {
 
     const quickManage = document.getElementById('admin-quick-manage-btn');
     if (quickManage) quickManage.classList.toggle('hidden', role !== 'admin');
+
+    // Hide parent settings dropdown for staff roles
+    const parentSettingsBtn = document.getElementById('dropdown-parent-settings-btn');
+    if (parentSettingsBtn) parentSettingsBtn.classList.add('hidden');
   }
 
   if (typeof updatePhotoToggleUI === 'function') {
@@ -1189,6 +1717,11 @@ async function logout() {
   document.getElementById('login-password').value = '';
   document.getElementById('user-avatar').classList.add('hidden');
   document.getElementById('user-avatar-initials').textContent = 'PL';
+  // Clear parent login fields too
+  const parentPhoneEl = document.getElementById('login-parent-phone');
+  const parentPinEl   = document.getElementById('login-parent-pin');
+  if (parentPhoneEl) parentPhoneEl.value = '';
+  if (parentPinEl)   parentPinEl.value   = '';
   showToast(state.lang === 'id' ? 'Anda telah berhasil keluar.' : 'Signed out successfully.', '🔒');
 }
 
@@ -1234,12 +1767,26 @@ function setLanguage(lang) {
 
   const btnId = document.getElementById('btn-lang-id');
   const btnEn = document.getElementById('btn-lang-en');
-  if (lang === 'id') {
-    btnId.className = 'px-2.5 py-1 rounded-full transition-all duration-200 bg-sage text-white shadow-sm';
-    btnEn.className = 'px-2.5 py-1 rounded-full transition-all duration-200 text-forest hover:text-sage';
-  } else {
-    btnEn.className = 'px-2.5 py-1 rounded-full transition-all duration-200 bg-sage text-white shadow-sm';
-    btnId.className = 'px-2.5 py-1 rounded-full transition-all duration-200 text-forest hover:text-sage';
+  if (btnId && btnEn) {
+    if (lang === 'id') {
+      btnId.className = 'px-2.5 py-1 rounded-full transition-all duration-200 bg-sage text-white shadow-sm';
+      btnEn.className = 'px-2.5 py-1 rounded-full transition-all duration-200 text-forest hover:text-sage';
+    } else {
+      btnEn.className = 'px-2.5 py-1 rounded-full transition-all duration-200 bg-sage text-white shadow-sm';
+      btnId.className = 'px-2.5 py-1 rounded-full transition-all duration-200 text-forest hover:text-sage';
+    }
+  }
+
+  const btnLoginEn = document.getElementById('btn-login-lang-en');
+  const btnLoginId = document.getElementById('btn-login-lang-id');
+  if (btnLoginEn && btnLoginId) {
+    if (lang === 'id') {
+      btnLoginId.className = 'px-3.5 py-1 rounded-full transition-all duration-200 bg-[#17233F] text-white';
+      btnLoginEn.className = 'px-3.5 py-1 rounded-full transition-all duration-200 text-slate-600 hover:text-[#17233F]';
+    } else {
+      btnLoginEn.className = 'px-3.5 py-1 rounded-full transition-all duration-200 bg-[#17233F] text-white';
+      btnLoginId.className = 'px-3.5 py-1 rounded-full transition-all duration-200 text-slate-600 hover:text-[#17233F]';
+    }
   }
 
   document.querySelectorAll('[data-i18n]').forEach(el => {
@@ -1272,19 +1819,38 @@ function setLanguage(lang) {
       activeBtn.classList.remove('border-transparent', 'text-forest-light');
       activeBtn.classList.add('border-sage', 'text-sage');
     }
+    renderView();
   }
-  renderView();
-  if (state.selectedActivity && !document.getElementById('modal-activity').classList.contains('hidden')) {
+  const modalAct = document.getElementById('modal-activity');
+  if (state.selectedActivity && modalAct && !modalAct.classList.contains('hidden')) {
     openCurriculumGuide(state.selectedActivity.id);
   }
-  if (!document.getElementById('modal-observation').classList.contains('hidden')) {
+  const modalObs = document.getElementById('modal-observation');
+  if (modalObs && !modalObs.classList.contains('hidden')) {
     const selectedMilestone = document.querySelector('#obs-milestone-select option:checked')?.dataset.unitId;
     renderObservationMilestones(selectedMilestone);
-    document.getElementById('obs-modal-student-name').textContent =
-      `${lang === 'id' ? 'Observasi' : 'Observation'}: ${state.selectedStudentForObs?.name || ''}`;
+    const obsModalTitle = document.getElementById('obs-modal-student-name');
+    if (obsModalTitle) {
+      obsModalTitle.textContent = `${lang === 'id' ? 'Observasi' : 'Observation'}: ${state.selectedStudentForObs?.name || ''}`;
+    }
+  }
+  const modalAdd = document.getElementById('modal-add-student');
+  if (modalAdd && !modalAdd.classList.contains('hidden')) {
+    openAddStudentModal();
+  }
+  const modalForgot = document.getElementById('modal-forgot-password');
+  if (modalForgot && !modalForgot.classList.contains('hidden')) {
+    const submitBtn = document.getElementById('forgot-submit-btn');
+    if (submitBtn) submitBtn.textContent = lang === 'id' ? 'Periksa Akun' : 'Check Account';
+    const container = document.getElementById('forgot-result-container');
+    const idInput = document.getElementById('forgot-account-identifier');
+    if (container && !container.classList.contains('hidden') && idInput && idInput.value.trim()) {
+      handleForgotPasswordLookup();
+    }
   }
   showToast(lang === 'id' ? 'Bahasa beralih ke Bahasa Indonesia' : 'Language switched to English', '🌐');
 }
+window.setLanguage = setLanguage;
 
 function updateCurriculumFormLanguage() {
   const translations = {
@@ -3549,47 +4115,70 @@ function openAddStudentModal() {
       title: 'Tambah Anak',
       subtitle: 'Daftarkan anak ke kelas agar dapat dicatat perkembangannya.',
       name: 'Nama lengkap anak',
+      nickname: 'Nama panggilan anak',
       class: 'Kelas',
       parentSection: 'Data Akun Orang Tua / Wali',
       parentName: 'Nama Orang Tua / Wali',
       parentPhone: 'No. WhatsApp / HP Ortu',
-      parentPin: 'PIN Masuk Ortu',
-      note: '✨ Anak baru akan langsung muncul di daftar observasi & orang tua dapat langsung login ke Portal Orang Tua.',
+      parentEmail: 'Email Ortu',
+      parentPin: 'Kata Sandi / PIN Masuk Ortu',
+      parentContactHint: 'Isi minimal salah satu kontak (Nomor HP atau Email) untuk akses login orang tua.',
+      parentPhonePlaceholder: 'Contoh: 081234567890',
+      parentEmailPlaceholder: 'Contoh: ortu@email.com',
+      note: 'Anak baru akan langsung muncul di daftar observasi & orang tua dapat langsung login ke Portal Orang Tua.',
       cancel: 'Batal',
       submit: 'Simpan Anak',
       chooseClass: 'Pilih kelas',
+      siblingMatched: (name) => `Kontak terdaftar atas nama ${escapeHTML(name)}. Anak baru akan otomatis ditautkan ke akun orang tua yang sama!`,
     }
     : {
       eyebrow: 'A space to grow',
       title: 'Add Child',
       subtitle: 'Add a child to a class so their learning progress can be recorded.',
       name: 'Child’s full name',
+      nickname: 'Child’s nickname',
       class: 'Class',
       parentSection: 'Parent / Guardian Account',
       parentName: 'Parent / Guardian Name',
       parentPhone: 'Parent Phone / WhatsApp',
-      parentPin: 'Parent Access PIN',
-      note: '✨ The new child will appear in the observation list & parents can immediately log in.',
+      parentEmail: 'Parent Email',
+      parentPin: 'Parent Access Password / PIN',
+      parentContactHint: 'Provide at least one contact method (Mobile Phone or Email) for parent login.',
+      parentPhonePlaceholder: 'e.g. 081234567890',
+      parentEmailPlaceholder: 'e.g. parent@example.com',
+      note: 'The new child will appear in the observation list & parents can immediately log in.',
       cancel: 'Cancel',
       submit: 'Save Child',
       chooseClass: 'Choose a class',
+      siblingMatched: (name) => `Contact registered under ${escapeHTML(name)}. The new child will automatically be linked to this parent account!`,
     };
   document.getElementById('add-student-eyebrow').textContent = labels.eyebrow;
   document.getElementById('add-student-title').textContent = labels.title;
   document.getElementById('add-student-subtitle').textContent = labels.subtitle;
   document.getElementById('new-student-name-label').textContent = labels.name;
+  const nicknameLabel = document.getElementById('new-student-nickname-label');
+  if (nicknameLabel) nicknameLabel.textContent = labels.nickname;
   document.getElementById('new-student-class-label').textContent = labels.class;
   const parentSectionEl = document.getElementById('add-student-parent-section-title');
   if (parentSectionEl) parentSectionEl.textContent = labels.parentSection;
   const parentNameLabel = document.getElementById('new-student-parent-name-label');
   if (parentNameLabel) parentNameLabel.textContent = labels.parentName;
   const parentPhoneLabel = document.getElementById('new-student-parent-phone-label');
-  if (parentPhoneLabel) parentPhoneLabel.innerHTML = `${labels.parentPhone} <span class="text-terracotta">*</span>`;
+  if (parentPhoneLabel) parentPhoneLabel.textContent = labels.parentPhone;
+  const parentEmailLabel = document.getElementById('new-student-parent-email-label');
+  if (parentEmailLabel) parentEmailLabel.textContent = labels.parentEmail;
   const parentPinLabel = document.getElementById('new-student-parent-pin-label');
   if (parentPinLabel) parentPinLabel.innerHTML = `${labels.parentPin} <span class="text-terracotta">*</span>`;
+  const parentContactHint = document.getElementById('new-student-parent-contact-hint');
+  if (parentContactHint) parentContactHint.textContent = labels.parentContactHint;
   document.getElementById('add-student-note').textContent = labels.note;
   document.getElementById('add-student-cancel').textContent = labels.cancel;
   document.getElementById('add-student-submit').textContent = labels.submit;
+
+  const phoneInput = document.getElementById('new-student-parent-phone');
+  if (phoneInput) phoneInput.placeholder = labels.parentPhonePlaceholder;
+  const emailInput = document.getElementById('new-student-parent-email');
+  if (emailInput) emailInput.placeholder = labels.parentEmailPlaceholder;
 
   const classSelect = document.getElementById('new-student-class');
   classSelect.innerHTML = `<option value="">${labels.chooseClass}</option>` + state.classes.map(classItem =>
@@ -3597,54 +4186,82 @@ function openAddStudentModal() {
   ).join('');
   document.getElementById('add-student-form').reset();
   const parentPinInput = document.getElementById('new-student-parent-pin');
-  if (parentPinInput) parentPinInput.value = '1234';
+  if (parentPinInput) parentPinInput.value = 'Untukmasadepan';
   const siblingHint = document.getElementById('parent-phone-sibling-hint');
   if (siblingHint) {
     siblingHint.classList.add('hidden');
     siblingHint.innerHTML = '';
   }
 
-  const phoneInput = document.getElementById('new-student-parent-phone');
+  // Sibling lookup debounced helper
+  async function checkSiblingContact() {
+    const rawP = phoneInput ? phoneInput.value.trim() : '';
+    const cleanP = rawP ? normalizePhoneNumber(rawP) : '';
+    const rawE = emailInput ? emailInput.value.trim().toLowerCase() : '';
+    const hint = document.getElementById('parent-phone-sibling-hint');
+    const nameInput = document.getElementById('new-student-parent-name');
+    const pinInput = document.getElementById('new-student-parent-pin');
+
+    const hasPhoneQuery = cleanP && cleanP.length >= 9;
+    const hasEmailQuery = rawE && rawE.includes('@') && rawE.length >= 5;
+
+    if (!hasPhoneQuery && !hasEmailQuery) {
+      if (hint) hint.classList.add('hidden');
+      return;
+    }
+
+    if (typeof sb !== 'undefined' && sb) {
+      try {
+        let query = sb.from('parents').select('parent_name, pin, phone_number, email');
+        if (hasPhoneQuery && hasEmailQuery) {
+          query = query.or(`phone_number.eq.${cleanP},phone_number.eq.${rawP},email.eq.${rawE}`);
+        } else if (hasPhoneQuery) {
+          query = query.or(`phone_number.eq.${cleanP},phone_number.eq.${rawP}`);
+        } else {
+          query = query.eq('email', rawE);
+        }
+        const { data } = await query.limit(1);
+        if (data && data.length > 0) {
+          if (hint) {
+            hint.classList.remove('hidden');
+            hint.innerHTML = `<span>${labels.siblingMatched(data[0].parent_name)}</span>`;
+          }
+          if (nameInput && !nameInput.value.trim() && data[0].parent_name) {
+            nameInput.value = data[0].parent_name;
+          }
+          if (pinInput && data[0].pin) {
+            pinInput.value = data[0].pin;
+          }
+          if (phoneInput && !phoneInput.value.trim() && data[0].phone_number) {
+            phoneInput.value = data[0].phone_number;
+          }
+          if (emailInput && !emailInput.value.trim() && data[0].email) {
+            emailInput.value = data[0].email;
+          }
+          return;
+        }
+      } catch (e) {
+        console.warn('[parentLookup]', e);
+      }
+    }
+    if (hint) hint.classList.add('hidden');
+  }
+
   if (phoneInput && !phoneInput.dataset.siblingBound) {
     phoneInput.dataset.siblingBound = 'true';
     let timer;
     phoneInput.addEventListener('input', () => {
       clearTimeout(timer);
-      timer = setTimeout(async () => {
-        const raw = phoneInput.value.trim();
-        const clean = normalizePhoneNumber(raw);
-        const hint = document.getElementById('parent-phone-sibling-hint');
-        const nameInput = document.getElementById('new-student-parent-name');
-        const pinInput = document.getElementById('new-student-parent-pin');
-        if (!clean || clean.length < 9) {
-          if (hint) hint.classList.add('hidden');
-          return;
-        }
-        if (typeof sb !== 'undefined' && sb) {
-          try {
-            const { data } = await sb.from('parents')
-              .select('parent_name, pin')
-              .or(`phone_number.eq.${clean},phone_number.eq.${raw}`)
-              .limit(1);
-            if (data && data.length > 0) {
-              if (hint) {
-                hint.classList.remove('hidden');
-                hint.innerHTML = `<span>👨‍👩‍👧‍👦</span> <span>Nomor terdaftar atas nama <b>${escapeHTML(data[0].parent_name)}</b>. Anak baru akan otomatis ditautkan ke akun orang tua yang sama!</span>`;
-              }
-              if (nameInput && !nameInput.value.trim()) {
-                nameInput.value = data[0].parent_name;
-              }
-              if (pinInput && data[0].pin) {
-                pinInput.value = data[0].pin;
-              }
-              return;
-            }
-          } catch (e) {
-            console.warn('[parentLookup]', e);
-          }
-        }
-        if (hint) hint.classList.add('hidden');
-      }, 350);
+      timer = setTimeout(checkSiblingContact, 350);
+    });
+  }
+
+  if (emailInput && !emailInput.dataset.siblingBound) {
+    emailInput.dataset.siblingBound = 'true';
+    let timer;
+    emailInput.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(checkSiblingContact, 350);
     });
   }
 
@@ -3669,13 +4286,16 @@ async function saveNewStudent(event) {
   const classSelect = document.getElementById('new-student-class');
   const parentNameInput = document.getElementById('new-student-parent-name');
   const parentPhoneInput = document.getElementById('new-student-parent-phone');
+  const parentEmailInput = document.getElementById('new-student-parent-email');
   const parentPinInput = document.getElementById('new-student-parent-pin');
 
-  const fullName = nameInput.value.trim();
+  const fullName = nameInput ? nameInput.value.trim() : '';
   const rawNickname = nicknameInput ? nicknameInput.value.trim() : '';
   const finalNickname = rawNickname || fullName.split(' ')[0];
-  const classId = classSelect.value;
+  const classId = classSelect ? classSelect.value : '';
   const rawPhone = parentPhoneInput ? parentPhoneInput.value.trim() : '';
+  const rawEmail = parentEmailInput ? parentEmailInput.value.trim() : '';
+  const cleanEmail = rawEmail.toLowerCase();
   const pin = parentPinInput ? parentPinInput.value.trim() : '';
   const parentName = parentNameInput && parentNameInput.value.trim()
     ? parentNameInput.value.trim()
@@ -3685,12 +4305,30 @@ async function saveNewStudent(event) {
     showToast(state.lang === 'id' ? 'Isi nama anak dan pilih kelas terlebih dahulu.' : 'Enter the child’s name and choose a class.', '⚠️');
     return;
   }
-  if (!rawPhone || !pin) {
-    showToast(state.lang === 'id' ? 'Nomor HP dan PIN Orang Tua wajib diisi.' : 'Parent phone number and PIN are required.', '⚠️');
+
+  // Validasi kontak: minimal salah satu dari Nomor HP atau Email wajib diisi
+  if (!rawPhone && !rawEmail) {
+    showToast(state.lang === 'id'
+      ? 'Mohon isi salah satu kontak orang tua: Nomor HP/WhatsApp atau Email.'
+      : 'Please provide at least one parent contact method: Mobile Phone or Email.', '⚠️');
     return;
   }
 
-  const cleanPhone = normalizePhoneNumber(rawPhone);
+  // Jika Email diisi, wajib memenuhi format email yang benar
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  if (rawEmail && !emailRegex.test(rawEmail)) {
+    showToast(state.lang === 'id'
+      ? 'Format email orang tua tidak valid (contoh: user@example.com).'
+      : 'Invalid parent email format (e.g. user@example.com).', '⚠️');
+    return;
+  }
+
+  if (!pin) {
+    showToast(state.lang === 'id' ? 'Kata sandi akses Orang Tua wajib diisi.' : 'Parent access password is required.', '⚠️');
+    return;
+  }
+
+  const cleanPhone = rawPhone ? normalizePhoneNumber(rawPhone) : '';
 
   const selectedClass = state.classes.find(classItem => classItem.id === classId);
   if (!selectedClass?.school_id) {
@@ -3701,8 +4339,10 @@ async function saveNewStudent(event) {
   }
 
   const submitButton = document.getElementById('add-student-submit');
-  submitButton.disabled = true;
-  submitButton.textContent = state.lang === 'id' ? 'Menyimpan...' : 'Saving...';
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.textContent = state.lang === 'id' ? 'Menyimpan...' : 'Saving...';
+  }
   try {
     // 1. Insert new student into 'students' table with nickname
     const { data: newStudent, error: studentError } = await sb.from('students').insert([{
@@ -3713,44 +4353,107 @@ async function saveNewStudent(event) {
     }]).select().single();
     if (studentError) throw studentError;
 
-    // 2. Automatically link or register in 'parents' table (Supports siblings / multiple children per parent phone)
-    const { data: existingParents, error: parentCheckError } = await sb.from('parents')
-      .select('id, student_id, parent_name, phone_number, pin')
-      .or(`phone_number.eq.${cleanPhone},phone_number.eq.${rawPhone}`);
-
-    if (parentCheckError) {
-      console.warn('[Supabase] parent check warning:', parentCheckError);
+    // 2. Automatically link or register in 'parents' table (Supports siblings / multiple children per parent phone or email)
+    let existingParents = null;
+    try {
+      let query = sb.from('parents').select('id, student_id, parent_name, phone_number, pin, email');
+      if (cleanPhone && cleanEmail) {
+        query = query.or(`phone_number.eq.${cleanPhone},phone_number.eq.${rawPhone},email.eq.${cleanEmail}`);
+      } else if (cleanPhone) {
+        query = query.or(`phone_number.eq.${cleanPhone},phone_number.eq.${rawPhone}`);
+      } else if (cleanEmail) {
+        query = query.eq('email', cleanEmail);
+      }
+      const { data, error } = await query;
+      if (!error) {
+        existingParents = data;
+      } else {
+        console.warn('[Supabase] parent check warning:', error);
+        if (error.message && error.message.includes('email') && cleanPhone) {
+          const fallback = await sb.from('parents').select('id, student_id, parent_name, phone_number, pin')
+            .or(`phone_number.eq.${cleanPhone},phone_number.eq.${rawPhone}`);
+          existingParents = fallback.data;
+        }
+      }
+    } catch (parentCheckError) {
+      console.warn('[Supabase] parent check exception:', parentCheckError);
     }
 
+    const effectivePin = pin || (existingParents && existingParents[0]?.pin) || 'Untukmasadepan';
+    const effectiveName = parentName || (existingParents && existingParents[0]?.parent_name) || `Orang Tua ${fullName}`;
+    const effectivePhone = cleanPhone || (existingParents && existingParents[0]?.phone_number) || null;
+    const effectiveEmail = cleanEmail || (existingParents && existingParents[0]?.email) || null;
+
     if (existingParents && existingParents.length > 0) {
-      const effectivePin = pin || existingParents[0].pin;
-      const effectiveName = parentName || existingParents[0].parent_name;
       const unlinked = existingParents.find(p => !p.student_id);
+      const updatePayload = {
+        student_id: newStudent.id,
+        parent_name: effectiveName,
+        pin: effectivePin,
+      };
+      if (effectivePhone) updatePayload.phone_number = effectivePhone;
+      if (effectiveEmail) updatePayload.email = effectiveEmail;
+
       if (unlinked) {
-        await sb.from('parents').update({
-          student_id: newStudent.id,
-          parent_name: effectiveName,
-          pin: effectivePin,
-        }).eq('id', unlinked.id);
+        try {
+          await sb.from('parents').update(updatePayload).eq('id', unlinked.id);
+        } catch (updErr) {
+          if (updErr?.message?.includes('email')) {
+            delete updatePayload.email;
+            await sb.from('parents').update(updatePayload).eq('id', unlinked.id);
+          } else {
+            throw updErr;
+          }
+        }
       } else {
-        await sb.from('parents').insert([{
+        const insertPayload = {
           student_id: newStudent.id,
           parent_name: effectiveName,
-          phone_number: cleanPhone,
           pin: effectivePin,
-        }]);
+        };
+        if (effectivePhone) insertPayload.phone_number = effectivePhone;
+        if (effectiveEmail) insertPayload.email = effectiveEmail;
+        try {
+          await sb.from('parents').insert([insertPayload]);
+        } catch (insErr) {
+          if (insErr?.message?.includes('email')) {
+            delete insertPayload.email;
+            await sb.from('parents').insert([insertPayload]);
+          } else {
+            throw insErr;
+          }
+        }
       }
-      // Synchronize PIN across all sibling entries so mom can log in to view all children with one PIN
+
+      // Synchronize PIN across all sibling entries
       if (pin) {
-        await sb.from('parents').update({ pin: pin }).eq('phone_number', cleanPhone);
+        if (effectivePhone) {
+          await sb.from('parents').update({ pin: pin }).eq('phone_number', effectivePhone);
+        }
+        if (effectiveEmail) {
+          try {
+            await sb.from('parents').update({ pin: pin }).eq('email', effectiveEmail);
+          } catch (_) { }
+        }
       }
     } else {
-      await sb.from('parents').insert([{
+      const insertPayload = {
         student_id: newStudent.id,
-        parent_name: parentName,
-        phone_number: cleanPhone,
-        pin: pin,
-      }]);
+        parent_name: effectiveName,
+        pin: effectivePin,
+      };
+      if (effectivePhone) insertPayload.phone_number = effectivePhone;
+      if (effectiveEmail) insertPayload.email = effectiveEmail;
+      try {
+        await sb.from('parents').insert([insertPayload]);
+      } catch (insErr) {
+        if (insErr?.message?.includes('email')) {
+          delete insertPayload.email;
+          await sb.from('parents').insert([insertPayload]);
+        } else {
+          throw insErr;
+        }
+      }
     }
 
     closeModal('modal-add-student');
@@ -3764,8 +4467,10 @@ async function saveNewStudent(event) {
       return;
     }
     await loadObservationsFromSupabase();
+    await loadParentsFromSupabase();
     renderView();
-    showToast(state.lang === 'id' ? `${fullName} & Akun Orang Tua (${cleanPhone}) berhasil ditambahkan!` : `${fullName} & parent account registered!`, '🌱');
+    const contactDisplay = cleanPhone || cleanEmail;
+    showToast(state.lang === 'id' ? `${fullName} & Akun Orang Tua (${contactDisplay}) berhasil ditambahkan!` : `${fullName} & parent account registered!`, '🌱');
   } catch (error) {
     console.warn('[Supabase] student insert failed:', error);
     const reason = error?.message || String(error);
@@ -3773,8 +4478,10 @@ async function saveNewStudent(event) {
       ? `Anak gagal ditambahkan: ${reason}`
       : `Could not add child: ${reason}`, '⚠️');
   } finally {
-    submitButton.disabled = false;
-    submitButton.textContent = state.lang === 'id' ? 'Simpan Anak & Akun Orang Tua' : 'Save Child & Parent';
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.textContent = state.lang === 'id' ? 'Simpan Anak' : 'Save Child';
+    }
   }
 }
 
@@ -6212,7 +6919,7 @@ async function loadParentsFromSupabase(force = false) {
         id: `mock-parent-${idx + 1}`,
         parent_name: `Orang Tua ${s.name}`,
         phone_number: '081234567890',
-        pin: '1234',
+        pin: 'Untukmasadepan',
         student_id: s.id,
         students: {
           id: s.id,
@@ -6563,8 +7270,12 @@ function renderParentHub() {
     `${state.lang === 'id' ? 'Tanaman Belajar' : 'Learning Garden'}${student ? ` · ${student.name}` : ''}`;
 
   const observationFeed = document.getElementById('parent-observation-feed');
-  observationFeed.innerHTML = observations.length
-    ? observations.slice(0, 5).map(observation => {
+  const validObservations = (observations || []).filter(obs => {
+    const text = String(obs.anecdote || '').trim();
+    return !text.startsWith('[Izin]') && !text.startsWith('[Sakit]') && !text.startsWith('[Tidak Hadir]');
+  });
+  observationFeed.innerHTML = validObservations.length
+    ? validObservations.slice(0, 5).map(observation => {
       const createdAt = observation.created_at ? new Date(observation.created_at) : null;
       const timestamp = createdAt && !Number.isNaN(createdAt.getTime())
         ? createdAt.toLocaleDateString(state.lang === 'id' ? 'id-ID' : 'en-US', {
@@ -9656,17 +10367,32 @@ async function loadScheduleFromSupabase(force = false) {
     state.databaseStatus.schedule = true;
     return true;
   }
+  const isParent = state.currentUser?.role === 'parent';
   try {
-    let query = sb.from('schedule_assignments')
-      .select('*, tutors!schedule_assignments_tutor_id_fkey(full_name), curriculum_units!schedule_assignments_activity_id_fkey(id, title_id, title_en, level, domain), classes(name, start_time)');
-    if (state.currentUser?.role === 'parent') {
+    const selectStrWithTutors = '*, tutors!schedule_assignments_tutor_id_fkey(full_name), curriculum_units!schedule_assignments_activity_id_fkey(id, title_id, title_en, level, domain), classes(name, start_time)';
+    const selectStrWithoutTutors = '*, curriculum_units!schedule_assignments_activity_id_fkey(id, title_id, title_en, level, domain), classes(name, start_time)';
+
+    let selectStr = isParent ? selectStrWithoutTutors : selectStrWithTutors;
+
+    let query = sb.from('schedule_assignments').select(selectStr);
+    if (isParent) {
       const classIds = [...new Set(state.students.map(student => student.classId).filter(Boolean))];
       query = classIds.length
         ? query.in('class_id', classIds)
         : query.eq('class_id', '00000000-0000-0000-0000-000000000000');
     }
-    // Untuk pendidik/admin, muat seluruh jadwal secara global agar seluruh kelas & tutor dapat terlihat sekaligus di kalender
-    const { data, error } = await query.order('scheduled_date');
+
+    let { data, error } = await query.order('scheduled_date');
+
+    // If query with tutors failed due to permission or RLS (e.g. 42501), retry without tutors join
+    if (error && !isParent && (error.code === '42501' || error.message?.includes('tutors'))) {
+      console.warn('[Supabase] retrying schedule query without tutors join:', error.message);
+      const fallbackQuery = sb.from('schedule_assignments').select(selectStrWithoutTutors);
+      const fallbackRes = await fallbackQuery.order('scheduled_date');
+      data = fallbackRes.data;
+      error = fallbackRes.error;
+    }
+
     if (error) throw error;
     state.scheduleItems = (data || []).map(row => ({
       id: row.id,
@@ -9675,7 +10401,7 @@ async function loadScheduleFromSupabase(force = false) {
       block: readScheduleMetadata(row.notes).block || 'work_cycle',
       status: row.status,
       notes: row.notes,
-      tutorName: row.tutors?.full_name || '—',
+      tutorName: row.tutors?.full_name || state.tutors.find(tutor => tutor.id === row.tutor_id)?.full_name || '—',
       tutorId: row.tutor_id || null,
       assistantTutorName: state.tutors.find(tutor => tutor.id === row.assistant_tutor_id)?.full_name || '',
       assistantTutorId: row.assistant_tutor_id || null,
@@ -10303,6 +11029,9 @@ async function saveObservationToSupabase(obs) {
 // ============================================================
 // STARTUP LIFECYCLE: Enforce starting at the Login Screen
 document.addEventListener('DOMContentLoaded', () => {
+  // Ensure default language (English) is applied across all data-i18n elements on startup
+  setLanguage(state.lang || 'en');
+
   // Default to Parent login tab on startup so parents can immediately enter their phone number & PIN
   switchLoginTab('parent');
   updateCurriculumFormLanguage();

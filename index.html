@@ -4,14 +4,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Plego Future Skill STEM — Early Years Platform</title>
+  <title>plego STEM Future Skills — Growing minds that think, build and solve.</title>
 
   <link rel="icon" type="image/png" href="src/logo-plego-tp.png" sizes="32x32">
-  <!-- Google Fonts: Fredoka (Headings/Brand) & Nunito Sans (Body/UI) -->
+  <!-- Google Fonts: Plus Jakarta Sans, Inter, Fredoka, Nunito Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=Fredoka:wght@400;500;600;700&family=Nunito+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap"
     rel="stylesheet">
 
   <!-- Supabase JS SDK -->
@@ -29,132 +29,123 @@
 
 <body class="min-h-screen flex flex-col antialiased selection:bg-amber-400 selection:text-slate-900">
 
-  <!-- ================= SCREEN 0: STRICT STARTUP LOGIN SCREEN ================= -->
+  <!-- ================= SCREEN 0: PLEGO STEM FUTURE SKILLS AUTHENTICATION ================= -->
   <div id="auth-screen"
-    class="min-h-screen w-full flex items-center justify-center p-4 bg-sand-100 relative overflow-hidden">
-    <!-- Ambient decor -->
-    <div class="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-blue-100/50 blur-3xl pointer-events-none"></div>
-    <div class="absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-amber-100/60 blur-3xl pointer-events-none">
-    </div>
+    class="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 bg-[#FDFBF7] relative overflow-hidden font-['Plus_Jakarta_Sans',sans-serif]">
+    <!-- Subtle Ambient Glow -->
+    <div class="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-[#C9B98D]/15 blur-3xl pointer-events-none"></div>
+    <div class="absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-[#17233F]/5 blur-3xl pointer-events-none"></div>
 
     <div class="auth-layout">
-      <section class="auth-story" aria-label="Tentang Plego">
-        <div class="story-kicker"><span class="story-kicker-dot"></span> Belajar sambil bertumbuh</div>
-        <h1>Setiap rasa ingin tahu adalah <span>awal yang hebat.</span></h1>
-        <p class="story-description">Ruang belajar Future Skill yang membantu guru, sekolah, dan keluarga merayakan setiap
-          penemuan kecil anak.</p>
+      <!-- Left Column: Illustration Panel -->
+      <section class="auth-story" aria-label="About Plego" data-i18n-aria-label="story.sectionAria">
+        <div class="story-kicker"><span class="story-kicker-dot"></span> <span data-i18n="story.kicker">Learning through growing</span></div>
+        <h1><span data-i18n="story.titlePrefix">Every curiosity is a </span><span data-i18n="story.titleHighlight">great beginning.</span></h1>
+        <p class="story-description" data-i18n="story.description">A STEM Future Skills learning space that helps educators, schools, and families celebrate every child's discovery.</p>
 
         <div class="story-scene" aria-hidden="true">
           <div class="scene-sun"></div>
           <div class="scene-hill scene-hill-back"></div>
           <div class="scene-hill scene-hill-front"></div>
           <div class="scene-stem"><span></span><i></i><b></b></div>
-          <div class="scene-card scene-card-top"><span>🔍</span><strong>Temukan</strong><small>hal baru</small></div>
-          <div class="scene-card scene-card-bottom"><span>🌱</span><strong>Tumbuh</strong><small>setiap hari</small>
-          </div>
+          <div class="scene-card scene-card-top"><span>🔍</span><strong data-i18n="story.sceneDiscover">Discover</strong><small data-i18n="story.sceneDiscoverSub">new wonders</small></div>
+          <div class="scene-card scene-card-bottom"><span>🌱</span><strong data-i18n="story.sceneGrow">Grow</strong><small data-i18n="story.sceneGrowSub">every day</small></div>
         </div>
 
         <div class="story-highlights">
-          <div><span>✦</span>
-            <p><strong>Belajar bermakna</strong><small>Berangkat dari rasa ingin tahu anak</small></p>
-          </div>
-          <div><span>♡</span>
-            <p><strong>Tumbuh bersama</strong><small>Guru dan keluarga dalam satu ruang</small></p>
-          </div>
+          <div><span>✦</span><p><strong data-i18n="story.hlMeaningful">Meaningful learning</strong><small data-i18n="story.hlMeaningfulSub">Rooted in children's innate curiosity</small></p></div>
+          <div><span>♡</span><p><strong data-i18n="story.hlTogether">Growing together</strong><small data-i18n="story.hlTogetherSub">Educators and families in one space</small></p></div>
         </div>
       </section>
 
-      <div
-        class="auth-card w-full max-w-md bg-cream rounded-3xl p-8 border border-sand-200 shadow-float relative z-10 fade-enter">
-        <!-- Brand Header -->
+      <!-- Right Column: Login Card Container -->
+      <div class="w-full max-w-md relative z-10 fade-enter">
+        <!-- Language Switcher Bar -->
+        <div class="flex items-center justify-end mb-3">
+          <div class="inline-flex rounded-full bg-white p-1 border border-[#EAE6DF] shadow-2xs text-xs font-semibold relative z-20">
+            <button type="button" id="btn-login-lang-en" onclick="setLanguage('en')"
+              class="cursor-pointer px-3.5 py-1 rounded-full transition-all duration-200 bg-[#17233F] text-white font-medium select-none focus:outline-none focus:ring-2 focus:ring-[#17233F]">English</button>
+            <button type="button" id="btn-login-lang-id" onclick="setLanguage('id')"
+              class="cursor-pointer px-3.5 py-1 rounded-full transition-all duration-200 text-slate-600 hover:text-[#17233F] font-medium select-none focus:outline-none focus:ring-2 focus:ring-[#17233F]">Bahasa
+              Indonesia</button>
+          </div>
+        </div>
+
+        <!-- Auth Card -->
+        <div class="auth-card bg-white rounded-3xl p-6 sm:p-8 border border-[#EAE6DF] shadow-xl relative">
+        <!-- Brand Identity -->
         <div class="text-center mb-6">
           <div
-            class="w-14 h-14 mx-auto rounded-2xl bg-white flex items-center justify-center overflow-hidden shadow-soft mb-3 transform hover:rotate-6 transition">
-            <img src="src/logo-plego-tp.png" alt="Logo Plego" class="w-10 h-10 object-contain">
+            class="w-14 h-14 mx-auto rounded-2xl bg-[#FDFBF7] border border-[#EAE6DF] flex items-center justify-center overflow-hidden shadow-2xs mb-3 transition-transform hover:scale-105 duration-300">
+            <img src="src/logo-plego-tp.png" alt="Plego STEM" class="w-10 h-10 object-contain">
           </div>
           <div class="flex items-center justify-center gap-2">
-            <span class="font-heading font-bold text-2xl tracking-wide text-forest">plego</span>
+            <span class="font-heading font-black text-2xl tracking-wide text-[#17233F]">plego</span>
             <span
-              class="text-xs uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-sand-200 text-forest font-bold">Early
-              Years</span>
+              class="text-[11px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded-full bg-[#FAF8F5] text-[#17233F] border border-[#C9B98D]/60">
+              STEM Future Skills
+            </span>
           </div>
-          <p class="text-xs text-forest-light mt-1.5" data-i18n="login.subtitle">Future Skill STEM Platform · Masuk Akun
-            Anda</p>
+          <p class="text-xs text-slate-500 italic mt-1 font-medium" data-i18n="login.tagline">
+            Growing minds that think, build and solve.
+          </p>
         </div>
 
-        <!-- Role Switcher Tabs (Parent First vs Staff/Admin) -->
-        <div class="flex p-1 rounded-2xl bg-sand-200/80 mb-5 text-xs font-bold" role="tablist">
+        <!-- Role Toggle Pill (Parent vs Educator/Staff) -->
+        <div class="flex p-1 rounded-2xl bg-[#FAF8F5] border border-[#EAE6DF] mb-5 text-xs font-bold" role="tablist">
           <button type="button" id="tab-login-parent" onclick="switchLoginTab('parent')"
-            class="flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-white text-forest shadow-soft">
-            <span>👨‍👩‍👦</span> <span>Orang Tua Murid</span>
+            class="flex-1 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 bg-[#17233F] text-white shadow-2xs"
+            role="tab" aria-selected="true">
+            <span data-i18n="login.tabParent">Parent Portal</span>
           </button>
           <button type="button" id="tab-login-staff" onclick="switchLoginTab('staff')"
-            class="flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 text-forest-light hover:text-forest">
-            <span>👨‍🏫</span> <span>Pendidik / Admin</span>
+            class="flex-1 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 text-slate-600 hover:text-[#17233F]"
+            role="tab" aria-selected="false">
+            <span data-i18n="login.tabStaff">Educator / Staff</span>
           </button>
         </div>
 
-        <!-- FORM 1: PARENT LOGIN (No HP / WhatsApp & PIN) - DEFAULT VIEW -->
+        <!-- FORM 1: PARENT LOGIN (Email OR Mobile Phone + Password) -->
         <form id="form-parent-login" onsubmit="handleParentLoginSubmit(event)" class="space-y-4">
           <div>
-            <label class="block text-xs font-bold text-forest mb-1.5">Nomor WhatsApp / HP Terdaftar:</label>
+            <label class="block text-xs font-bold text-[#17233F] mb-1.5" data-i18n="login.identifier">
+              Email or Mobile Phone Number
+            </label>
             <div class="relative">
-              <span class="absolute left-3.5 top-3 text-xs text-forest-light font-bold">📱</span>
-              <input type="tel" id="login-parent-phone" placeholder="Contoh: 081234567890" required
-                class="w-full text-xs bg-sand-50 border border-sand-200 text-forest rounded-2xl py-3 pl-9 pr-3.5 focus:outline-none focus:ring-2 focus:ring-sage shadow-inner transition">
+              <input type="text" id="login-parent-phone" required data-i18n-placeholder="login.identifierPlaceholder"
+                placeholder="e.g. parent@email.com or 08123456789" autocomplete="username"
+                class="w-full text-xs bg-[#FAF8F5] border border-[#EAE6DF] text-[#17233F] rounded-2xl py-3 px-4 focus:outline-none focus:ring-2 focus:ring-[#17233F] focus:bg-white shadow-inner transition font-medium">
             </div>
-            <p class="text-[10px] text-forest-light mt-1">Gunakan nomor HP yang terdaftar pada sistem sekolah anak.</p>
+            <p class="text-[11px] text-slate-500 mt-1 leading-snug" data-i18n="login.identifierHelp">
+              Use the email or phone number registered with your child's school.
+            </p>
           </div>
 
           <div>
             <div class="flex items-center justify-between mb-1.5">
-              <label class="block text-xs font-bold text-forest">PIN Akses (4 Digit):</label>
-              <span class="text-[11px] text-forest-light">Default: 1234</span>
+              <label class="block text-xs font-bold text-[#17233F]" data-i18n="login.password">
+                Password
+              </label>
+              <button type="button"
+                class="text-[11px] text-slate-500 hover:text-[#17233F] underline font-medium cursor-pointer"
+                onclick="openForgotPasswordModal()" data-i18n="login.forgotPassword">
+                Forgot password?
+              </button>
             </div>
             <div class="relative">
-              <span class="absolute left-3.5 top-3 text-xs text-forest-light font-bold">🔑</span>
-              <input type="password" id="login-parent-pin" maxlength="6" placeholder="Masukkan 4 digit PIN" required
-                class="w-full text-xs bg-sand-50 border border-sand-200 text-forest rounded-2xl py-3 pl-9 pr-3.5 tracking-widest font-mono text-center text-sm focus:outline-none focus:ring-2 focus:ring-sage shadow-inner transition">
-            </div>
-          </div>
-
-          <button type="submit" id="login-parent-submit-btn"
-            class="w-full py-3 rounded-full bg-sunshine-dark hover:bg-amber-600 text-white font-heading font-semibold text-sm shadow-soft garden-interactive-btn flex items-center justify-center gap-2 mt-3">
-            <span>Masuk ke Portal Orang Tua</span>
-            <span>➔</span>
-          </button>
-        </form>
-
-        <!-- FORM 2: STAFF / ADMIN LOGIN (Email & Password) -->
-        <form id="form-staff-login" onsubmit="handleLoginSubmit(event)" class="space-y-4 hidden">
-          <div>
-            <label class="block text-xs font-bold text-forest mb-1.5" data-i18n="login.email">Email Akun
-              Terdaftar:</label>
-            <input type="email" id="login-email" placeholder="nama@sekolah.id"
-              class="w-full text-xs bg-sand-50 border border-sand-200 text-forest rounded-2xl py-3 px-3.5 focus:outline-none focus:ring-2 focus:ring-sage shadow-inner transition">
-          </div>
-
-          <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <label class="block text-xs font-bold text-forest" data-i18n="login.password">Kata Sandi
-                (Password):</label>
-              <button type="button" class="text-[11px] text-sage hover:underline cursor-pointer"
-                onclick="showResetPasswordHelp()" data-i18n="login.reset">Lupa Sandi?</button>
-            </div>
-            <div class="password-field">
-              <input type="password" id="login-password" placeholder="Masukkan kata sandi"
-                autocomplete="current-password"
-                class="w-full text-xs bg-sand-50 border border-sand-200 text-forest rounded-2xl py-3 px-3.5 focus:outline-none focus:ring-2 focus:ring-sage shadow-inner transition">
-              <button type="button" class="password-toggle" onclick="togglePasswordVisibility()"
-                aria-label="Tampilkan kata sandi" aria-pressed="false">
-                <svg class="password-eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                  aria-hidden="true">
+              <input type="password" id="login-parent-pin" required data-i18n-placeholder="login.passwordPlaceholder"
+                placeholder="Enter your account password" autocomplete="current-password"
+                class="w-full text-xs bg-[#FAF8F5] border border-[#EAE6DF] text-[#17233F] rounded-2xl py-3 pl-4 pr-11 focus:outline-none focus:ring-2 focus:ring-[#17233F] focus:bg-white shadow-inner transition font-medium">
+              <button type="button" class="absolute right-3 top-3 text-slate-400 hover:text-slate-700 transition"
+                onclick="toggleParentPasswordVisibility()" aria-label="Toggle password visibility">
+                <svg id="eye-icon-parent-open" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round"
                     d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6Z" />
                   <circle cx="12" cy="12" r="2.5" />
                 </svg>
-                <svg class="password-eye-closed hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="1.8" aria-hidden="true">
+                <svg id="eye-icon-parent-closed" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round"
                     d="m3 3 18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.3 0 9.5 6 9.5 6a15 15 0 0 1-3.1 3.7M6.2 6.2C3.8 7.7 2.5 12 2.5 12s3.2 6 9.5 6c1 0 1.9-.2 2.7-.5" />
                   <path stroke-linecap="round" stroke-linejoin="round" d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
@@ -163,36 +154,93 @@
             </div>
           </div>
 
-          <button type="submit"
-            class="w-full py-3 rounded-full bg-sage hover:bg-sage-600 text-white font-heading font-semibold text-sm shadow-soft garden-interactive-btn flex items-center justify-center gap-2 mt-3">
-            <span data-i18n="login.btn">Masuk ke Ruang Kerja</span>
-            <span>➔</span>
+          <button type="submit" id="login-parent-submit-btn"
+            class="w-full py-3.5 rounded-2xl bg-[#17233F] hover:bg-[#23355B] text-white font-bold text-xs tracking-wide shadow-md transition flex items-center justify-center gap-2 mt-2">
+            <span data-i18n="login.signInBtn">Sign In to Parent Portal</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+            </svg>
           </button>
         </form>
 
-        <!-- Quick Demo Access 1-Click Buttons -->
-        <div class="mt-6 pt-5 border-t border-sand-200/80">
-          <p class="text-[11px] font-bold text-forest-light text-center mb-2.5" data-i18n="login.quickDemo">Akses Demo
-            Cepat 1-Klik (Deteksi Peran Otomatis):</p>
-          <div class="grid grid-cols-3 gap-2">
-            <button type="button" data-demo-role="parent" onclick="quickLoginDemo('parent')"
-              class="p-2 rounded-2xl bg-sand-50 hover:bg-sage-50 text-forest border border-sand-200 hover:border-sage garden-interactive-btn text-center text-xs font-bold">
-              <span class="block text-base mb-0.5">👨‍👩‍👦</span><span data-i18n="login.demoParent">Ortu</span>
+        <!-- FORM 2: STAFF / EDUCATOR LOGIN (Email + Password) -->
+        <form id="form-staff-login" onsubmit="handleLoginSubmit(event)" class="space-y-4 hidden">
+          <div>
+            <label class="block text-xs font-bold text-[#17233F] mb-1.5" data-i18n="login.staffEmail">
+              Registered Staff Email
+            </label>
+            <input type="email" id="login-email" placeholder="name@school.edu or name@plego.com"
+              class="w-full text-xs bg-[#FAF8F5] border border-[#EAE6DF] text-[#17233F] rounded-2xl py-3 px-4 focus:outline-none focus:ring-2 focus:ring-[#17233F] focus:bg-white shadow-inner transition font-medium">
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="block text-xs font-bold text-[#17233F]" data-i18n="login.password">
+                Password
+              </label>
+              <button type="button"
+                class="text-[11px] text-slate-500 hover:text-[#17233F] underline font-medium cursor-pointer"
+                onclick="openForgotPasswordModal()" data-i18n="login.forgotPassword">
+                Forgot password?
+              </button>
+            </div>
+            <div class="relative">
+              <input type="password" id="login-password" data-i18n-placeholder="login.passwordPlaceholder"
+                placeholder="Enter your account password" autocomplete="current-password"
+                class="w-full text-xs bg-[#FAF8F5] border border-[#EAE6DF] text-[#17233F] rounded-2xl py-3 pl-4 pr-11 focus:outline-none focus:ring-2 focus:ring-[#17233F] focus:bg-white shadow-inner transition font-medium">
+              <button type="button" class="absolute right-3 top-3 text-slate-400 hover:text-slate-700 transition"
+                onclick="togglePasswordVisibility()" aria-label="Toggle password visibility">
+                <svg id="eye-icon-staff-open" class="password-eye-open w-4 h-4" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6Z" />
+                  <circle cx="12" cy="12" r="2.5" />
+                </svg>
+                <svg id="eye-icon-staff-closed" class="password-eye-closed w-4 h-4 hidden" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                    d="m3 3 18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.3 0 9.5 6 9.5 6a15 15 0 0 1-3.1 3.7M6.2 6.2C3.8 7.7 2.5 12 2.5 12s3.2 6 9.5 6c1 0 1.9-.2 2.7-.5" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" id="login-staff-submit-btn"
+            class="w-full py-3.5 rounded-2xl bg-[#17233F] hover:bg-[#23355B] text-white font-bold text-xs tracking-wide shadow-md transition flex items-center justify-center gap-2 mt-2">
+            <span data-i18n="login.staffSignInBtn">Sign In to Educator Workspace</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+            </svg>
+          </button>
+        </form>
+
+        <!-- Developer & Testing Accounts Drawer (Non-Intrusive, Safe for Production) -->
+        <details class="mt-6 pt-4 border-t border-[#EAE6DF] text-center group">
+          <summary
+            class="text-[11px] font-semibold text-slate-400 hover:text-slate-600 cursor-pointer select-none transition"
+            data-i18n="login.demoTesting">
+            Developer Testing Accounts
+          </summary>
+          <div class="mt-3 grid grid-cols-3 gap-2">
+            <button type="button" onclick="quickLoginDemo('parent')"
+              class="py-2 px-2 rounded-xl bg-[#FAF8F5] hover:bg-slate-100 text-[#17233F] border border-[#EAE6DF] text-center text-[11px] font-bold transition">
+              <span data-i18n="login.demoParentBtn">Parent</span>
             </button>
-            <button type="button" data-demo-role="admin" onclick="quickLoginDemo('admin')"
-              class="p-2 rounded-2xl bg-sand-50 hover:bg-sage-50 text-forest border border-sand-200 hover:border-sage garden-interactive-btn text-center text-xs font-bold">
-              <span class="block text-base mb-0.5">🛡️</span><span data-i18n="login.demoAdmin">Admin</span>
+            <button type="button" onclick="quickLoginDemo('tutor')"
+              class="py-2 px-2 rounded-xl bg-[#FAF8F5] hover:bg-slate-100 text-[#17233F] border border-[#EAE6DF] text-center text-[11px] font-bold transition">
+              <span data-i18n="login.demoTutorBtn">Educator</span>
             </button>
-            <button type="button" data-demo-role="tutor" onclick="quickLoginDemo('tutor')"
-              class="p-2 rounded-2xl bg-sand-50 hover:bg-sage-50 text-forest border border-sand-200 hover:border-sage garden-interactive-btn text-center text-xs font-bold">
-              <span class="block text-base mb-0.5">👩‍🏫</span><span data-i18n="login.demoTutor">Tutor</span>
+            <button type="button" onclick="quickLoginDemo('admin')"
+              class="py-2 px-2 rounded-xl bg-[#FAF8F5] hover:bg-slate-100 text-[#17233F] border border-[#EAE6DF] text-center text-[11px] font-bold transition">
+              <span data-i18n="login.demoAdminBtn">Admin</span>
             </button>
           </div>
-        </div>
-
+        </details>
       </div>
     </div>
   </div>
+</div>
 
   <!-- ================= APP WRAPPER (HIDDEN AT STARTUP) ================= -->
   <div id="app-wrapper" class="hidden flex-1 flex-col min-h-screen">
@@ -212,7 +260,7 @@
               <span class="font-heading font-bold text-lg tracking-wide text-forest">plego</span>
               <span
                 class="text-xs uppercase tracking-widest px-2 py-0.5 rounded-full bg-sand-200 text-forest-light font-bold"
-                id="badge-app-mode">Early Years</span>
+                id="badge-app-mode">STEM Future Skills</span>
             </div>
             <p class="text-xs text-forest-light/75 hidden sm:block">Future Skill STEM Platform</p>
           </div>
@@ -238,14 +286,6 @@
             class="cursor-pointer px-3 py-1.5 rounded-full bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-900 border border-amber-300 text-xs font-bold transition flex items-center gap-1.5 shadow-2xs select-none">
             <span id="photo-toggle-icon">📸</span>
             <span id="photo-toggle-label" class="text-[11px] font-bold">Foto: OFF</span>
-          </button>
-
-          <!-- Manual Refresh / Sync Button -->
-          <button type="button" id="btn-manual-sync" onclick="refreshAllSupabaseData()"
-            title="Sinkronkan / Ambil Data Terbaru dari Database Supabase"
-            class="px-2.5 py-1.5 rounded-full bg-sand-200 hover:bg-sand-300 text-forest text-xs font-bold transition flex items-center gap-1.5 shadow-2xs">
-            <span class="inline-block transition-transform duration-500" id="sync-icon">🔄</span>
-            <span class="hidden md:inline text-[11px]">Segarkan Data</span>
           </button>
 
           <!-- Instant EN/ID Language Switcher Pill -->
@@ -283,6 +323,11 @@
                 <p class="font-bold text-forest" id="dropdown-full-name">Nama Pengguna</p>
                 <p class="text-[10px] text-forest-light" id="dropdown-role-label">Peran</p>
               </div>
+              <button id="dropdown-parent-settings-btn" type="button"
+                onclick="openParentProfileModal(); toggleProfileDropdown();"
+                class="hidden w-full text-left px-4 py-2 hover:bg-sand-100 text-forest font-semibold flex items-center gap-2 border-b border-sand-200">
+                <span>⚙</span> <span data-i18n="nav.editProfile">Account Settings & Password</span>
+              </button>
               <button type="button" onclick="refreshAllSupabaseData(); toggleProfileDropdown();"
                 class="w-full text-left px-4 py-2 hover:bg-sand-100 text-forest font-semibold flex items-center gap-2 border-b border-sand-200">
                 <span>🔄</span> <span>Segarkan Data Database</span>
@@ -447,7 +492,8 @@
                 <span>💡</span> <span data-i18n="dash.pedagogyTipTitle">Prinsip Future Skill Hari Ini</span>
               </p>
               <p class="text-forest-light italic leading-relaxed" data-i18n="dash.pedagogyTipDesc">
-                "Mendorong kemandirian dan rasa ingin tahu anak untuk memecahkan tantangan dengan percaya diri." — Prinsip Pendampingan Future Skill.
+                "Mendorong kemandirian dan rasa ingin tahu anak untuk memecahkan tantangan dengan percaya diri." —
+                Prinsip Pendampingan Future Skill.
               </p>
             </div>
           </div>
@@ -826,7 +872,8 @@
           <div class="parent-report-identity">
             <div id="parent-student-avatar" class="parent-student-avatar">—</div>
             <div class="parent-report-copy">
-              <span class="parent-report-eyebrow" data-i18n="parent.reportEyebrow">Jurnal Perjalanan Eksplorasi Belajar</span>
+              <span class="parent-report-eyebrow" data-i18n="parent.reportEyebrow">Jurnal Perjalanan Eksplorasi
+                Belajar</span>
               <div class="parent-report-name-row">
                 <h1 id="parent-student-name">Memuat profil...</h1>
                 <span id="parent-student-badge" class="parent-student-age">—</span>
@@ -870,7 +917,7 @@
 
         <div class="parent-report-grid">
           <div class="parent-report-main">
-            <article class="parent-report-card parent-reflection-card">
+            <article class="parent-report-card parent-reflection-card hidden">
               <div class="parent-card-heading">
                 <span class="parent-card-icon is-reflection" aria-hidden="true">💬</span>
                 <div>
@@ -882,7 +929,7 @@
               <p id="parent-narrative-text" class="parent-reflection-text">Memuat catatan observasi...</p>
             </article>
 
-            <article class="parent-report-card">
+            <article class="parent-report-card hidden">
               <div class="parent-card-heading parent-progress-heading">
                 <span class="parent-card-icon is-progress" aria-hidden="true">🌿</span>
                 <div>
@@ -1095,7 +1142,8 @@
                 <span class="text-2xl">👨‍👩‍👧</span>
                 <div>
                   <h2 class="text-lg font-heading font-bold text-forest">Daftar Akun Orang Tua Siswa</h2>
-                  <p class="text-xs text-forest-light" id="parents-count-label">Memuat data akun orang tua dari database...</p>
+                  <p class="text-xs text-forest-light" id="parents-count-label">Memuat data akun orang tua dari
+                    database...</p>
                 </div>
               </div>
               <div class="flex items-center gap-3 w-full sm:w-auto">
@@ -1123,8 +1171,7 @@
           <!-- Top Row: Navigation Back, Title, Print PDF Button -->
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-sand-200/80">
             <div class="flex items-center gap-3">
-              <button type="button"
-                id="report-back-btn"
+              <button type="button" id="report-back-btn"
                 onclick="navigateTo(state.currentUser?.role === 'parent' ? 'parentHub' : 'dashboard')"
                 class="px-3.5 py-2 rounded-xl bg-white hover:bg-sand-100 text-forest text-xs font-bold transition flex items-center gap-1.5 border border-sand-200 shadow-2xs garden-interactive-btn">
                 <span>←</span> <span id="report-back-btn-text">Kembali</span>
@@ -1471,11 +1518,14 @@
             <span>📋</span> <span>Pilih Semua Misi Sekaligus (Massal)</span>
           </button>
         </div>
-        <p id="obs-mode-subtitle" class="text-[11px] text-forest-light mt-2 flex items-center justify-between flex-wrap gap-1">
+        <p id="obs-mode-subtitle"
+          class="text-[11px] text-forest-light mt-2 flex items-center justify-between flex-wrap gap-1">
           <span id="obs-school-badge" class="font-semibold text-forest">Memuat daftar misi sekolah...</span>
           <span class="inline-flex items-center gap-1.5">
-            <span id="obs-count-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-sand-200 text-forest font-bold">0 Misi</span>
-            <button type="button" id="btn-toggle-obs-all-missions" onclick="toggleShowAllObsMissions()" class="text-[10px] font-bold text-forest hover:underline cursor-pointer hidden"></button>
+            <span id="obs-count-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-sand-200 text-forest font-bold">0
+              Misi</span>
+            <button type="button" id="btn-toggle-obs-all-missions" onclick="toggleShowAllObsMissions()"
+              class="text-[10px] font-bold text-forest hover:underline cursor-pointer hidden"></button>
           </span>
         </p>
       </div>
@@ -1484,7 +1534,8 @@
         <!-- MODE 1: SINGLE MISSION INPUT -->
         <div id="obs-single-container" class="space-y-5">
           <div>
-            <label class="block font-bold text-forest mb-1.5" data-i18n="obsModal.indicator">Indikator / Misi yang Diamati:</label>
+            <label class="block font-bold text-forest mb-1.5" data-i18n="obsModal.indicator">Indikator / Misi yang
+              Diamati:</label>
             <select id="obs-milestone-select" required
               class="w-full p-3 rounded-2xl bg-sand-50 border border-sand-200 mb-2 font-semibold text-sm text-forest">
             </select>
@@ -1496,7 +1547,9 @@
                 <label class="block font-bold text-forest text-xs">
                   Status Kehadiran Siswa Saat Misi:
                 </label>
-                <span id="obs-att-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">👤 Hadir (Normal)</span>
+                <span id="obs-att-badge"
+                  class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">👤 Hadir
+                  (Normal)</span>
               </div>
               <div class="grid grid-cols-4 gap-1.5" id="obs-attendance-selector">
                 <button type="button" onclick="setObsAttendanceStatus('present')" id="obs-att-btn-present"
@@ -1518,7 +1571,8 @@
               </div>
             </div>
 
-            <label class="block font-bold text-forest mb-1 mt-3" data-i18n="obsModal.levelLabel">Tingkat Capaian (Future Skill Mastery Scale):</label>
+            <label class="block font-bold text-forest mb-1 mt-3" data-i18n="obsModal.levelLabel">Tingkat Capaian (Future
+              Skill Mastery Scale):</label>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="obs-level-selector">
               <button type="button" onclick="selectObsLevel('not_observed')" data-level="not_observed"
                 class="obs-level-btn p-2 rounded-xl border border-sand-300 bg-sand-100 text-forest font-semibold text-center hover:border-forest transition">
@@ -1544,7 +1598,8 @@
           </div>
 
           <div>
-            <label class="block font-bold text-forest mb-1" data-i18n="obsModal.anecdoteLabel">Catatan Anekdot & Kutipan Anak:</label>
+            <label class="block font-bold text-forest mb-1" data-i18n="obsModal.anecdoteLabel">Catatan Anekdot & Kutipan
+              Anak:</label>
             <textarea id="obs-anecdote-input" rows="3"
               placeholder="Contoh: 'Bu Rina, lampu menyala saat kututup sensor cahayanya!' Kenzo mencoba mencelupkan dan menguji 3 kali dengan tenang."
               class="w-full text-xs p-3 rounded-2xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-forest"></textarea>
@@ -1552,25 +1607,30 @@
 
           <div id="obs-photo-dropzone"
             class="relative p-4 rounded-2xl bg-sand-100/70 border-2 border-dashed border-sand-300 hover:border-sage transition cursor-pointer text-center group">
-            <input type="file" id="obs-photo-file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
-              class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-              aria-describedby="obs-photo-help">
-            
+            <input type="file" id="obs-photo-file"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+              class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" aria-describedby="obs-photo-help">
+
             <div id="obs-photo-empty-state" class="flex flex-col items-center justify-center py-2 pointer-events-none">
-              <span class="w-10 h-10 rounded-2xl bg-cream border border-sand-300 flex items-center justify-center text-lg mb-2 shadow-2xs group-hover:scale-110 transition">📷</span>
-              <span class="font-bold text-forest text-xs block" data-i18n="obsModal.attachPhoto">Pilih Foto atau Tarik &amp; Lepas (Drag &amp; Drop) di Sini</span>
+              <span
+                class="w-10 h-10 rounded-2xl bg-cream border border-sand-300 flex items-center justify-center text-lg mb-2 shadow-2xs group-hover:scale-110 transition">📷</span>
+              <span class="font-bold text-forest text-xs block" data-i18n="obsModal.attachPhoto">Pilih Foto atau Tarik
+                &amp; Lepas (Drag &amp; Drop) di Sini</span>
               <span id="obs-photo-help" class="mt-1 block text-[10px] text-forest-light"
                 data-i18n="obsModal.photoHelp">JPG, PNG, WebP, atau HEIC, maksimal 8 MB. Foto disimpan privat.</span>
             </div>
 
-            <div id="obs-photo-preview-state" class="hidden flex items-center justify-between gap-3 p-2 bg-cream rounded-xl border border-sand-200">
+            <div id="obs-photo-preview-state"
+              class="hidden flex items-center justify-between gap-3 p-2 bg-cream rounded-xl border border-sand-200">
               <div class="flex items-center gap-2.5 overflow-hidden">
-                <div class="w-12 h-12 rounded-lg bg-sand-200 border border-sand-300 overflow-hidden flex-shrink-0 flex items-center justify-center">
+                <div
+                  class="w-12 h-12 rounded-lg bg-sand-200 border border-sand-300 overflow-hidden flex-shrink-0 flex items-center justify-center">
                   <img id="obs-photo-preview-img" src="" alt="Preview" class="w-full h-full object-cover hidden">
                   <span id="obs-photo-preview-icon" class="text-xl">📸</span>
                 </div>
                 <div class="text-left overflow-hidden">
-                  <p id="obs-photo-file-name" class="font-bold text-forest text-xs truncate max-w-[220px] sm:max-w-xs">file.heic</p>
+                  <p id="obs-photo-file-name" class="font-bold text-forest text-xs truncate max-w-[220px] sm:max-w-xs">
+                    file.heic</p>
                   <p id="obs-photo-file-size" class="text-[10px] text-forest-light">1.2 MB</p>
                 </div>
               </div>
@@ -1585,16 +1645,23 @@
         <!-- MODE 2: BULK ALL MISSIONS INPUT (Foto & Capaian Berpasangan per Misi) -->
         <div id="obs-bulk-container" class="hidden space-y-4">
           <!-- Batch Quick Actions -->
-          <div id="obs-bulk-batch-actions" class="p-3 bg-amber-50/90 border border-amber-200 rounded-2xl space-y-2 text-xs">
+          <div id="obs-bulk-batch-actions"
+            class="p-3 bg-amber-50/90 border border-amber-200 rounded-2xl space-y-2 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="font-bold text-amber-950 flex items-center gap-1.5">
                 <span>⚡</span> <span>Atur Serentak Tingkat Capaian Seluruh Misi:</span>
               </span>
               <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" onclick="setAllBulkLevels('not_observed')" class="px-2.5 py-1 rounded-lg bg-white border border-sand-300 hover:border-forest text-[11px] font-bold text-forest transition shadow-2xs">Belum Muncul</button>
-                <button type="button" onclick="setAllBulkLevels('emerging')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-[11px] font-bold text-amber-900 border border-amber-300 transition shadow-2xs">Mulai Muncul</button>
-                <button type="button" onclick="setAllBulkLevels('developing')" class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-[11px] font-bold text-sky-900 border border-sky-300 transition shadow-2xs">Berkembang</button>
-                <button type="button" onclick="setAllBulkLevels('mastered')" class="px-2.5 py-1 rounded-lg bg-blue-100 hover:bg-blue-200 text-[11px] font-bold text-blue-900 border border-blue-300 transition shadow-2xs">Menguasai</button>
+                <button type="button" onclick="setAllBulkLevels('not_observed')"
+                  class="px-2.5 py-1 rounded-lg bg-white border border-sand-300 hover:border-forest text-[11px] font-bold text-forest transition shadow-2xs">Belum
+                  Muncul</button>
+                <button type="button" onclick="setAllBulkLevels('emerging')"
+                  class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-[11px] font-bold text-amber-900 border border-amber-300 transition shadow-2xs">Mulai
+                  Muncul</button>
+                <button type="button" onclick="setAllBulkLevels('developing')"
+                  class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-[11px] font-bold text-sky-900 border border-sky-300 transition shadow-2xs">Berkembang</button>
+                <button type="button" onclick="setAllBulkLevels('mastered')"
+                  class="px-2.5 py-1 rounded-lg bg-blue-100 hover:bg-blue-200 text-[11px] font-bold text-blue-900 border border-blue-300 transition shadow-2xs">Menguasai</button>
               </div>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-200/60">
@@ -1602,10 +1669,18 @@
                 <span>📋</span> <span>Atur Serentak Status Kehadiran Siswa:</span>
               </span>
               <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" onclick="setAllBulkAttendance('present')" class="px-2 py-0.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-[10px] font-bold text-emerald-900 border border-emerald-300 transition shadow-2xs">👤 Semua Hadir</button>
-                <button type="button" onclick="setAllBulkAttendance('sick')" class="px-2 py-0.5 rounded-lg bg-amber-200 hover:bg-amber-300 text-[10px] font-bold text-amber-950 border border-amber-400 transition shadow-2xs">🏥 Semua Sakit</button>
-                <button type="button" onclick="setAllBulkAttendance('excused')" class="px-2 py-0.5 rounded-lg bg-sky-100 hover:bg-sky-200 text-[10px] font-bold text-sky-900 border border-sky-300 transition shadow-2xs">✉️ Semua Izin</button>
-                <button type="button" onclick="setAllBulkAttendance('absent')" class="px-2 py-0.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-[10px] font-bold text-rose-900 border border-rose-300 transition shadow-2xs">⚠️ Semua Tidak Hadir</button>
+                <button type="button" onclick="setAllBulkAttendance('present')"
+                  class="px-2 py-0.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-[10px] font-bold text-emerald-900 border border-emerald-300 transition shadow-2xs">👤
+                  Semua Hadir</button>
+                <button type="button" onclick="setAllBulkAttendance('sick')"
+                  class="px-2 py-0.5 rounded-lg bg-amber-200 hover:bg-amber-300 text-[10px] font-bold text-amber-950 border border-amber-400 transition shadow-2xs">🏥
+                  Semua Sakit</button>
+                <button type="button" onclick="setAllBulkAttendance('excused')"
+                  class="px-2 py-0.5 rounded-lg bg-sky-100 hover:bg-sky-200 text-[10px] font-bold text-sky-900 border border-sky-300 transition shadow-2xs">✉️
+                  Semua Izin</button>
+                <button type="button" onclick="setAllBulkAttendance('absent')"
+                  class="px-2 py-0.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-[10px] font-bold text-rose-900 border border-rose-300 transition shadow-2xs">⚠️
+                  Semua Tidak Hadir</button>
               </div>
             </div>
           </div>
@@ -1641,7 +1716,8 @@
       <h3 class="text-base font-extrabold text-forest mb-2">Hapus Catatan Observasi?</h3>
       <p class="text-xs text-forest-light leading-relaxed mb-5">
         Catatan observasi untuk <strong id="delete-obs-student" class="text-forest">...</strong> pada materi <strong
-          id="delete-obs-milestone" class="text-forest">...</strong> akan dihapus permanen dari database Supabase beserta file lampiran fotonya.
+          id="delete-obs-milestone" class="text-forest">...</strong> akan dihapus permanen dari database Supabase
+        beserta file lampiran fotonya.
       </p>
       <div class="flex items-center justify-center gap-3">
         <button type="button" onclick="closeModal('modal-delete-observation')"
@@ -1664,7 +1740,7 @@
       class="bg-cream w-full max-w-lg rounded-3xl border border-sand-200 shadow-float overflow-hidden fade-enter max-h-[90vh] flex flex-col">
       <div class="p-5 sm:p-6 border-b border-sand-200 bg-sand-50 flex items-center justify-between gap-4 flex-shrink-0">
         <div>
-          <span class="text-xs font-bold text-sage">🌱 <span id="add-student-eyebrow">Ruang tumbuh anak</span></span>
+          <span class="text-xs font-bold text-sage" id="add-student-eyebrow">Ruang tumbuh anak</span>
           <h2 class="font-heading font-bold text-forest text-xl mt-1" id="add-student-title">Tambah Anak</h2>
           <p class="text-xs text-forest-light mt-1" id="add-student-subtitle">Daftarkan anak ke kelas agar dapat dicatat
             perkembangannya.</p>
@@ -1700,7 +1776,6 @@
         <!-- Data Akun Orang Tua / Wali -->
         <div class="pt-3 border-t border-sand-200 space-y-3">
           <div class="flex items-center gap-2 text-xs font-bold text-forest">
-            <span class="p-1 rounded-lg bg-sand-200 text-sm">👨‍👩‍👦</span>
             <span id="add-student-parent-section-title">Data Akun Orang Tua / Wali</span>
           </div>
 
@@ -1716,29 +1791,42 @@
             <div>
               <label for="new-student-parent-phone" class="block text-xs font-bold text-forest mb-1.5"
                 id="new-student-parent-phone-label">
-                No. WhatsApp / HP Ortu <span class="text-terracotta">*</span>
+                No. WhatsApp / HP Ortu
               </label>
-              <input type="tel" id="new-student-parent-phone" name="parent_phone" required
+              <input type="tel" id="new-student-parent-phone" name="parent_phone"
                 placeholder="Contoh: 081234567890"
                 class="w-full p-3 rounded-xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-sm text-forest">
               <p id="parent-phone-sibling-hint"
                 class="text-[11px] text-emerald-700 font-bold mt-1.5 hidden flex items-center gap-1"></p>
             </div>
             <div>
-              <label for="new-student-parent-pin" class="block text-xs font-bold text-forest mb-1.5"
-                id="new-student-parent-pin-label">
-                PIN Masuk Ortu <span class="text-terracotta">*</span>
+              <label for="new-student-parent-email" class="block text-xs font-bold text-forest mb-1.5"
+                id="new-student-parent-email-label">
+                Email Ortu
               </label>
-              <input type="text" id="new-student-parent-pin" name="parent_pin" required maxlength="6" placeholder="1234"
-                value="1234"
-                class="w-full p-3 rounded-xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-sm text-forest font-mono tracking-widest text-center">
+              <input type="email" id="new-student-parent-email" name="parent_email" autocomplete="email"
+                placeholder="Contoh: ortu@email.com"
+                class="w-full p-3 rounded-xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-sm text-forest">
             </div>
+          </div>
+
+          <div>
+            <label for="new-student-parent-pin" class="block text-xs font-bold text-forest mb-1.5"
+              id="new-student-parent-pin-label">
+              Kata Sandi / PIN Masuk Ortu <span class="text-terracotta">*</span>
+            </label>
+            <input type="text" id="new-student-parent-pin" name="parent_pin" required maxlength="32" placeholder="Untukmasadepan"
+              value="Untukmasadepan"
+              class="w-full p-3 rounded-xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-sm text-forest font-mono tracking-normal text-left sm:text-center">
+            <p class="text-[11px] text-forest-light mt-1.5" id="new-student-parent-contact-hint">
+              Isi minimal salah satu kontak (Nomor HP atau Email) untuk akses login orang tua.
+            </p>
           </div>
         </div>
 
         <p class="rounded-xl bg-sage-50/70 border border-sage/20 p-3 text-xs leading-relaxed text-forest-light"
           id="add-student-note">
-          ✨ Anak baru akan langsung muncul di daftar observasi & orang tua dapat langsung login ke Portal Orang Tua.
+          Anak baru akan langsung muncul di daftar observasi & orang tua dapat langsung login ke Portal Orang Tua.
         </p>
         <div class="pt-3 border-t border-sand-200 flex items-center justify-between gap-3">
           <button type="button" onclick="closeModal('modal-add-student')"
@@ -1878,9 +1966,11 @@
       class="max-w-4xl w-full bg-cream rounded-3xl overflow-hidden shadow-float fade-enter flex flex-col max-h-[95vh]">
 
       <!-- 1. Header Toolbar -->
-      <div class="px-4 sm:px-6 py-3 border-b border-sand-200 bg-sand-50 flex items-center justify-between gap-3 flex-shrink-0">
+      <div
+        class="px-4 sm:px-6 py-3 border-b border-sand-200 bg-sand-50 flex items-center justify-between gap-3 flex-shrink-0">
         <div class="min-w-0 flex-1">
-          <h3 id="modal-photo-title" class="text-xs sm:text-sm font-bold text-forest truncate">Dokumentasi Pembelajaran STEM</h3>
+          <h3 id="modal-photo-title" class="text-xs sm:text-sm font-bold text-forest truncate">Dokumentasi Pembelajaran
+            STEM</h3>
           <p id="modal-photo-meta" class="text-[11px] text-forest-light truncate">—</p>
         </div>
 
@@ -1890,7 +1980,8 @@
           <div class="flex items-center bg-sand-200/80 rounded-xl p-0.5 border border-sand-300">
             <button type="button" onclick="zoomPhoto(-0.25)" title="Perkecil (Zoom Out)"
               class="w-7 h-7 rounded-lg hover:bg-white text-forest font-bold flex items-center justify-center text-xs transition">－</button>
-            <span id="modal-photo-zoom-level" class="text-[10px] font-mono font-bold text-forest px-1.5 min-w-8 text-center">100%</span>
+            <span id="modal-photo-zoom-level"
+              class="text-[10px] font-mono font-bold text-forest px-1.5 min-w-8 text-center">100%</span>
             <button type="button" onclick="zoomPhoto(0.25)" title="Perbesar (Zoom In)"
               class="w-7 h-7 rounded-lg hover:bg-white text-forest font-bold flex items-center justify-center text-xs transition">＋</button>
             <button type="button" onclick="rotatePhoto(90)" title="Putar 90° (Rotate)"
@@ -1927,8 +2018,10 @@
       </div>
 
       <!-- 3. Photo Caption Footer -->
-      <div class="px-5 py-3 border-t border-sand-200 bg-sand-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-forest flex-shrink-0">
-        <p id="modal-photo-caption" class="text-xs text-slate-700 italic flex-1 truncate">Catatan pengamatan observasi</p>
+      <div
+        class="px-5 py-3 border-t border-sand-200 bg-sand-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-forest flex-shrink-0">
+        <p id="modal-photo-caption" class="text-xs text-slate-700 italic flex-1 truncate">Catatan pengamatan observasi
+        </p>
         <div class="flex items-center gap-3 self-end sm:self-auto">
           <span class="text-[10px] text-forest-light">Klik gambar untuk perbesar/perkecil</span>
           <button type="button" onclick="closeModal('modal-photo')"
@@ -1939,436 +2032,595 @@
     </div>
   </div>
 
-    <!-- MODAL: EDIT STUDENT REPORT / JURNAL BELAJAR (Admin & Tutor) -->
-    <div id="modal-edit-report"
-      class="fixed inset-0 z-50 bg-forest/50 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4">
-      <div
-        class="bg-cream w-full max-w-3xl max-h-[92vh] rounded-3xl border border-sand-200 shadow-float overflow-hidden flex flex-col fade-enter">
+  <!-- MODAL: EDIT STUDENT REPORT / JURNAL BELAJAR (Admin & Tutor) -->
+  <div id="modal-edit-report"
+    class="fixed inset-0 z-50 bg-forest/50 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4">
+    <div
+      class="bg-cream w-full max-w-3xl max-h-[92vh] rounded-3xl border border-sand-200 shadow-float overflow-hidden flex flex-col fade-enter">
 
-        <!-- Modal Header -->
-        <div class="p-5 border-b border-sand-200 flex items-center justify-between bg-sand-50">
-          <div>
-            <h2 class="font-heading font-bold text-forest text-base sm:text-lg flex items-center gap-2">
-              <span>📝</span> <span>Edit Jurnal Belajar (Rapor Ekstrakurikuler)</span>
-            </h2>
-            <p id="edit-report-student-meta" class="text-xs text-forest-light mt-0.5">
-              Siswa: <span id="edit-report-student-name" class="font-bold text-forest">—</span> · <span
-                id="edit-report-term-label" class="font-medium text-forest">—</span>
-            </p>
-          </div>
-          <button type="button" onclick="closeModal('modal-edit-report')"
-            class="w-8 h-8 rounded-full bg-sand-200 hover:bg-sand-300 flex items-center justify-center text-forest font-bold transition">✕</button>
+      <!-- Modal Header -->
+      <div class="p-5 border-b border-sand-200 flex items-center justify-between bg-sand-50">
+        <div>
+          <h2 class="font-heading font-bold text-forest text-base sm:text-lg flex items-center gap-2">
+            <span>📝</span> <span>Edit Jurnal Belajar (Rapor Ekstrakurikuler)</span>
+          </h2>
+          <p id="edit-report-student-meta" class="text-xs text-forest-light mt-0.5">
+            Siswa: <span id="edit-report-student-name" class="font-bold text-forest">—</span> · <span
+              id="edit-report-term-label" class="font-medium text-forest">—</span>
+          </p>
         </div>
+        <button type="button" onclick="closeModal('modal-edit-report')"
+          class="w-8 h-8 rounded-full bg-sand-200 hover:bg-sand-300 flex items-center justify-center text-forest font-bold transition">✕</button>
+      </div>
 
-        <!-- Modal Body (Scrollable Form) -->
-        <form id="form-edit-report" onsubmit="handleSaveStudentReportSubmit(event)"
-          class="p-5 overflow-y-auto space-y-5 text-xs text-forest">
+      <!-- Modal Body (Scrollable Form) -->
+      <form id="form-edit-report" onsubmit="handleSaveStudentReportSubmit(event)"
+        class="p-5 overflow-y-auto space-y-5 text-xs text-forest">
 
-          <!-- 0. Identitas Rapor Siswa (Umur & Pengampu) -->
-          <div class="bg-white p-4 rounded-2xl border border-sand-200 space-y-3">
-            <label class="font-extrabold text-forest text-xs flex items-center gap-1.5">
-              <span>👤</span> <span>Identitas Rapor (Umur &amp; Pengampu)</span>
-            </label>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div id="edit-report-age-wrapper">
-                <label for="edit-report-student-age" class="block text-[11px] font-bold text-forest-light mb-1">
-                  Umur Siswa:
+        <!-- 0. Identitas Rapor Siswa (Umur & Pengampu) -->
+        <div class="bg-white p-4 rounded-2xl border border-sand-200 space-y-3">
+          <label class="font-extrabold text-forest text-xs flex items-center gap-1.5">
+            <span>👤</span> <span>Identitas Rapor (Umur &amp; Pengampu)</span>
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div id="edit-report-age-wrapper">
+              <label for="edit-report-student-age" class="block text-[11px] font-bold text-forest-light mb-1">
+                Umur Siswa:
+              </label>
+              <input type="text" id="edit-report-student-age" placeholder="Contoh: 5 Tahun atau 4 Tahun 8 Bulan"
+                class="w-full bg-sand-50 border border-sand-200 rounded-xl p-2.5 text-xs font-semibold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
+            </div>
+            <div id="edit-report-facilitators-wrapper" class="col-span-1">
+              <div class="flex items-center justify-between mb-1">
+                <label for="edit-report-facilitators" class="block text-[11px] font-bold text-forest-light">
+                  Pengampu / Fasilitator:
                 </label>
-                <input type="text" id="edit-report-student-age"
-                  placeholder="Contoh: 5 Tahun atau 4 Tahun 8 Bulan"
-                  class="w-full bg-sand-50 border border-sand-200 rounded-xl p-2.5 text-xs font-semibold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
+                <button type="button" onclick="syncFacilitatorsFromSchedule()"
+                  title="Ambil otomatis nama tutor dari jadwal mengajar kelas"
+                  class="text-[10px] text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-md font-bold transition flex items-center gap-1 border border-emerald-200">
+                  <span>🔄</span> <span>Ambil dr Jadwal</span>
+                </button>
               </div>
-              <div id="edit-report-facilitators-wrapper" class="col-span-1">
-                <div class="flex items-center justify-between mb-1">
-                  <label for="edit-report-facilitators" class="block text-[11px] font-bold text-forest-light">
-                    Pengampu / Fasilitator:
-                  </label>
-                  <button type="button" onclick="syncFacilitatorsFromSchedule()"
-                    title="Ambil otomatis nama tutor dari jadwal mengajar kelas"
-                    class="text-[10px] text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-md font-bold transition flex items-center gap-1 border border-emerald-200">
-                    <span>🔄</span> <span>Ambil dr Jadwal</span>
-                  </button>
-                </div>
-                <input type="text" id="edit-report-facilitators" required
-                  placeholder="Contoh: Athiyyah Syifa, S.Pd · Karina Liandra, S.Pd"
-                  class="w-full bg-sand-50 border border-sand-200 rounded-xl p-2.5 text-xs font-semibold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
+              <input type="text" id="edit-report-facilitators" required
+                placeholder="Contoh: Athiyyah Syifa, S.Pd · Karina Liandra, S.Pd"
+                class="w-full bg-sand-50 border border-sand-200 rounded-xl p-2.5 text-xs font-semibold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
 
-                <!-- Quick Dropdown for Tutors & Admins -->
-                <div class="mt-2 flex items-center gap-2">
-                  <select id="edit-report-facilitator-select" onchange="handleSelectFacilitatorFromDropdown(this)"
-                    class="flex-1 bg-white border border-sand-300 rounded-xl p-1.5 text-[11px] font-bold text-forest focus:ring-2 focus:ring-sage focus:outline-none cursor-pointer">
-                    <option value="">➕ Tambah Tutor / Admin dari daftar...</option>
-                    <optgroup id="optgroup-facilitator-tutors" label="👩‍🏫 Tutor / Pendidik">
-                      <!-- Populated dynamically via populateFacilitatorDropdown() -->
-                    </optgroup>
-                    <optgroup id="optgroup-facilitator-admins" label="🛡️ Administrator">
-                      <!-- Populated dynamically via populateFacilitatorDropdown() -->
-                    </optgroup>
-                  </select>
-                </div>
+              <!-- Quick Dropdown for Tutors & Admins -->
+              <div class="mt-2 flex items-center gap-2">
+                <select id="edit-report-facilitator-select" onchange="handleSelectFacilitatorFromDropdown(this)"
+                  class="flex-1 bg-white border border-sand-300 rounded-xl p-1.5 text-[11px] font-bold text-forest focus:ring-2 focus:ring-sage focus:outline-none cursor-pointer">
+                  <option value="">➕ Tambah Tutor / Admin dari daftar...</option>
+                  <optgroup id="optgroup-facilitator-tutors" label="👩‍🏫 Tutor / Pendidik">
+                    <!-- Populated dynamically via populateFacilitatorDropdown() -->
+                  </optgroup>
+                  <optgroup id="optgroup-facilitator-admins" label="🛡️ Administrator">
+                    <!-- Populated dynamically via populateFacilitatorDropdown() -->
+                  </optgroup>
+                </select>
+              </div>
 
-                <!-- Quick Clickable Toggle Pills -->
-                <div id="edit-report-facilitator-pills" class="mt-2 flex flex-wrap items-center gap-1">
-                  <!-- Dynamically populated via renderFacilitatorPills() -->
-                </div>
+              <!-- Quick Clickable Toggle Pills -->
+              <div id="edit-report-facilitator-pills" class="mt-2 flex flex-wrap items-center gap-1">
+                <!-- Dynamically populated via renderFacilitatorPills() -->
               </div>
             </div>
           </div>
-
-          <!-- 1. Objektif Pembelajaran -->
-          <div class="bg-white p-4 rounded-2xl border border-sand-200 space-y-2">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-              <label class="font-extrabold text-forest text-xs flex items-center gap-1.5">
-                <span>🎯</span> <span>Objektif Pembelajaran</span>
-              </label>
-              <span class="text-[10px] text-forest-light">Pisahkan tiap poin dengan baris baru (Enter)</span>
-            </div>
-            <textarea id="edit-report-objectives" rows="5" required
-              class="w-full bg-sand-50 border border-sand-200 rounded-xl p-3 text-xs leading-relaxed focus:ring-2 focus:ring-sage focus:outline-none"
-              placeholder="Tuliskan poin objektif pembelajaran (1 poin per baris)..."></textarea>
-          </div>
-
-          <!-- 2A. Matriks Skill / Kemampuan (PAUD / TK Template) -->
-          <div class="bg-white p-4 rounded-2xl border border-sand-200 space-y-3" id="edit-report-skills-tk-section">
-            <label class="font-extrabold text-forest text-xs flex items-center gap-1.5">
-              <span>⭐</span> <span>Matriks Evaluasi Skill / Kemampuan (PAUD / TK)</span>
-            </label>
-            <p class="text-[11px] text-forest-light">Pilih tingkat capaian perkembangan untuk masing-masing domain
-              kompetensi:</p>
-
-            <div class="overflow-x-auto border border-sand-200 rounded-xl">
-              <table class="w-full border-collapse text-xs">
-                <thead>
-                  <tr class="bg-sand-100 text-forest">
-                    <th class="border-b border-sand-200 p-2.5 text-left font-bold w-44">Tingkat Capaian</th>
-                    <th class="border-b border-l border-sand-200 p-2 text-center font-bold">Keterlibatan Aktif</th>
-                    <th class="border-b border-l border-sand-200 p-2 text-center font-bold">Kreatif</th>
-                    <th class="border-b border-l border-sand-200 p-2 text-center font-bold">Digital Innovation</th>
-                    <th class="border-b border-l border-sand-200 p-2 text-center font-bold">Problem Solving</th>
-                    <th class="border-b border-l border-sand-200 p-2 text-center font-bold">Collaboration</th>
-                  </tr>
-                </thead>
-                <tbody id="edit-report-skills-tbody" class="divide-y divide-sand-200 bg-white">
-                  <!-- Dynamically rendered via renderEditReportSkillMatrix() -->
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- 2B. Nilai & Predikat Skill (SD Template) -->
-          <div class="bg-white p-4 rounded-2xl border border-sand-200 space-y-3 hidden" id="edit-report-skills-sd-section">
-            <div class="flex items-center justify-between">
-              <label class="font-extrabold text-forest text-xs flex items-center gap-1.5">
-                <span>⭐</span> <span>Nilai &amp; Predikat Skill (SD Format)</span>
-              </label>
-              <span class="text-[10px] text-forest-light">Skor 0 - 100 (Predikat otomatis terisi)</span>
-            </div>
-            
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-              <div class="bg-sand-50 p-2.5 rounded-xl border border-sand-200 text-center">
-                <label class="block text-[11px] font-bold text-forest mb-1">Aktif</label>
-                <input type="number" id="edit-report-sd-aktif" min="0" max="100" value="95"
-                  oninput="handleSdScoreChange('aktif')"
-                  class="w-full bg-white border border-sand-300 rounded-lg p-1.5 text-center text-sm font-extrabold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
-                <span id="edit-report-sd-pred-aktif" class="block text-[10px] font-bold text-emerald-700 mt-1">Sangat Mahir</span>
-              </div>
-              <div class="bg-sand-50 p-2.5 rounded-xl border border-sand-200 text-center">
-                <label class="block text-[11px] font-bold text-forest mb-1">Kreatif</label>
-                <input type="number" id="edit-report-sd-kreatif" min="0" max="100" value="92"
-                  oninput="handleSdScoreChange('kreatif')"
-                  class="w-full bg-white border border-sand-300 rounded-lg p-1.5 text-center text-sm font-extrabold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
-                <span id="edit-report-sd-pred-kreatif" class="block text-[10px] font-bold text-emerald-700 mt-1">Mahir</span>
-              </div>
-              <div class="bg-sand-50 p-2.5 rounded-xl border border-sand-200 text-center">
-                <label class="block text-[11px] font-bold text-forest mb-1">Digital Inov.</label>
-                <input type="number" id="edit-report-sd-digital" min="0" max="100" value="90"
-                  oninput="handleSdScoreChange('digital')"
-                  class="w-full bg-white border border-sand-300 rounded-lg p-1.5 text-center text-sm font-extrabold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
-                <span id="edit-report-sd-pred-digital" class="block text-[10px] font-bold text-emerald-700 mt-1">Mahir</span>
-              </div>
-              <div class="bg-sand-50 p-2.5 rounded-xl border border-sand-200 text-center">
-                <label class="block text-[11px] font-bold text-forest mb-1">Problem Solv.</label>
-                <input type="number" id="edit-report-sd-problem" min="0" max="100" value="88"
-                  oninput="handleSdScoreChange('problem')"
-                  class="w-full bg-white border border-sand-300 rounded-lg p-1.5 text-center text-sm font-extrabold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
-                <span id="edit-report-sd-pred-problem" class="block text-[10px] font-bold text-emerald-700 mt-1">Mahir</span>
-              </div>
-              <div class="bg-sand-50 p-2.5 rounded-xl border border-sand-200 text-center col-span-2 sm:col-span-1">
-                <label class="block text-[11px] font-bold text-forest mb-1">Collaboration</label>
-                <input type="number" id="edit-report-sd-collab" min="0" max="100" value="90"
-                  oninput="handleSdScoreChange('collab')"
-                  class="w-full bg-white border border-sand-300 rounded-lg p-1.5 text-center text-sm font-extrabold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
-                <span id="edit-report-sd-pred-collab" class="block text-[10px] font-bold text-emerald-700 mt-1">Sangat Mahir</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 3. Catatan Perkembangan Siswa / Saran Pengampu -->
-          <div class="bg-white p-4 rounded-2xl border border-sand-200 space-y-2">
-            <label class="font-extrabold text-forest text-xs flex items-center gap-1.5">
-              <span>💬</span> <span id="edit-report-notes-label">Catatan Perkembangan Siswa (Deskriptif)</span>
-            </label>
-            <textarea id="edit-report-notes" rows="4" required
-              class="w-full bg-sand-50 border border-sand-200 rounded-xl p-3 text-xs leading-relaxed focus:ring-2 focus:ring-sage focus:outline-none"
-              placeholder="Tuliskan ulasan naratif mengenai perkembangan fokus, antusiasme, dan kemandirian siswa..."></textarea>
-          </div>
-
-          <!-- 4. Kehadiran (Hitung Persentase Otomatis Sesuai Sesi Hadir) -->
-          <div class="bg-white p-4 rounded-2xl border border-sand-200 space-y-3">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-              <label class="font-extrabold text-forest text-xs flex items-center gap-1.5">
-                <span>📅</span> <span>Kehadiran Pertemuan Siswa</span>
-              </label>
-              <span
-                class="text-[10px] text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md font-bold">
-                ⚡ Persentase dihitung &amp; dibuat otomatis
-              </span>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
-              <!-- Sesi Hadir & Total Sesi Input -->
-              <div class="flex items-center gap-2 bg-sand-50 p-2.5 rounded-xl border border-sand-200">
-                <div class="flex items-center gap-1.5">
-                  <label for="edit-report-attended-sessions" class="text-xs text-forest-light font-bold">Hadir:</label>
-                  <input type="number" id="edit-report-attended-sessions" min="0" max="40" value="12" required
-                    oninput="handleAttendanceSessionChange()"
-                    class="w-16 bg-white border border-sand-300 rounded-lg p-1.5 text-center text-xs font-extrabold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
-                </div>
-                <span class="text-xs text-forest-light">dari</span>
-                <div class="flex items-center gap-1.5">
-                  <input type="number" id="edit-report-total-sessions" min="1" max="40" value="12" required
-                    oninput="handleAttendanceSessionChange()"
-                    class="w-16 bg-white border border-sand-300 rounded-lg p-1.5 text-center text-xs font-extrabold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
-                  <span class="text-xs text-forest-light font-bold">Sesi</span>
-                </div>
-              </div>
-
-              <!-- Persentase Otomatis (Terhitung Otomatis & Read-only Display) -->
-              <div class="flex items-center justify-between bg-sand-50 p-2.5 rounded-xl border border-sand-200">
-                <span class="text-xs text-forest-light font-bold">Persentase:</span>
-                <div class="flex items-center gap-2">
-                  <div
-                    class="flex items-center bg-emerald-100 border border-emerald-300 px-3 py-1 rounded-lg shadow-2xs">
-                    <span id="edit-report-attendance-percent-display"
-                      class="text-xs sm:text-sm font-black text-emerald-800">100%</span>
-                  </div>
-                  <input type="hidden" id="edit-report-attendance-percent" value="100">
-                  <span id="edit-report-attendance-preview-text" class="text-[11px] font-bold text-forest-light">
-                    (12 dari 12 Pertemuan)
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Pilihan Cepat Kehadiran (1-Click Presets) -->
-            <div class="flex flex-wrap items-center gap-1.5 pt-1">
-              <span class="text-[10px] text-forest-light font-bold">Pilihan cepat:</span>
-              <button type="button" onclick="setAttendancePreset(12, 12)"
-                class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-sand-100 hover:bg-emerald-100 hover:text-emerald-800 border border-sand-200 transition">
-                12/12 (100% - Hadir Penuh)
-              </button>
-              <button type="button" onclick="setAttendancePreset(11, 12)"
-                class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-sand-100 hover:bg-amber-100 hover:text-amber-800 border border-sand-200 transition">
-                11/12 (92% - 1x Absen)
-              </button>
-              <button type="button" onclick="setAttendancePreset(10, 12)"
-                class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-sand-100 hover:bg-amber-100 hover:text-amber-800 border border-sand-200 transition">
-                10/12 (83% - 2x Absen)
-              </button>
-              <button type="button" onclick="setAttendancePreset(9, 12)"
-                class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-sand-100 hover:bg-orange-100 hover:text-orange-800 border border-sand-200 transition">
-                9/12 (75% - 3x Absen)
-              </button>
-            </div>
-          </div>
-
-          <!-- Modal Footer Buttons -->
-          <div class="pt-3 border-t border-sand-200 flex items-center justify-end gap-3">
-            <button type="button" onclick="closeModal('modal-edit-report')"
-              class="px-4 py-2.5 rounded-xl bg-sand-200 hover:bg-sand-300 text-forest font-bold text-xs transition">
-              Batal
-            </button>
-            <button type="submit" id="btn-save-report"
-              class="px-6 py-2.5 rounded-xl bg-forest hover:bg-forest/90 text-white font-bold text-xs shadow-soft transition flex items-center gap-2">
-              <span id="save-report-spinner" class="hidden animate-spin">🌀</span>
-              <span id="save-report-btn-text">Simpan Perubahan</span>
-            </button>
-          </div>
-
-        </form>
-
-      </div>
-    </div>
-
-    <!-- MODAL: EDIT PARENT ACCOUNT (Admin Exclusive) -->
-    <div id="modal-edit-parent"
-      class="fixed inset-0 z-50 bg-forest/40 backdrop-blur-sm hidden items-center justify-center p-4">
-      <div
-        class="bg-cream w-full max-w-md rounded-3xl border border-sand-200 shadow-float overflow-hidden flex flex-col fade-enter">
-        <div class="p-5 border-b border-sand-200 flex items-center justify-between bg-sand-50">
-          <div class="flex items-center gap-2.5">
-            <span class="text-2xl">👨‍👩‍👧</span>
-            <div>
-              <h2 class="font-heading font-bold text-forest text-base">Edit Akun Orang Tua</h2>
-              <p class="text-xs text-forest-light">Perbarui nama orang tua, nomor HP/WhatsApp, dan sandi/PIN</p>
-            </div>
-          </div>
-          <button type="button" onclick="closeModal('modal-edit-parent')"
-            class="w-8 h-8 rounded-full bg-sand-200 hover:bg-sand-300 flex items-center justify-center text-forest transition">✕</button>
         </div>
 
-        <form id="edit-parent-form" onsubmit="handleSaveEditParent(event)" class="p-6 space-y-4 text-xs text-forest">
-          <input type="hidden" id="edit-parent-id">
-          <input type="hidden" id="edit-parent-student-id">
+        <!-- 1. Objektif Pembelajaran -->
+        <div class="bg-white p-4 rounded-2xl border border-sand-200 space-y-2">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+            <label class="font-extrabold text-forest text-xs flex items-center gap-1.5">
+              <span>🎯</span> <span>Objektif Pembelajaran</span>
+            </label>
+            <span class="text-[10px] text-forest-light">Pisahkan tiap poin dengan baris baru (Enter)</span>
+          </div>
+          <textarea id="edit-report-objectives" rows="5" required
+            class="w-full bg-sand-50 border border-sand-200 rounded-xl p-3 text-xs leading-relaxed focus:ring-2 focus:ring-sage focus:outline-none"
+            placeholder="Tuliskan poin objektif pembelajaran (1 poin per baris)..."></textarea>
+        </div>
 
-          <!-- Info Siswa Terhubung -->
-          <div class="p-3.5 rounded-2xl bg-sand-100/80 border border-sand-200 space-y-1">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-forest-light block">Siswa / Anak Terhubung:</span>
-            <p id="edit-parent-student-display" class="font-bold text-forest text-sm leading-tight">—</p>
-            <p id="edit-parent-school-display" class="text-[11px] text-forest-light leading-none mt-0.5">—</p>
+        <!-- 2A. Matriks Skill / Kemampuan (PAUD / TK Template) -->
+        <div class="bg-white p-4 rounded-2xl border border-sand-200 space-y-3" id="edit-report-skills-tk-section">
+          <label class="font-extrabold text-forest text-xs flex items-center gap-1.5">
+            <span>⭐</span> <span>Matriks Evaluasi Skill / Kemampuan (PAUD / TK)</span>
+          </label>
+          <p class="text-[11px] text-forest-light">Pilih tingkat capaian perkembangan untuk masing-masing domain
+            kompetensi:</p>
+
+          <div class="overflow-x-auto border border-sand-200 rounded-xl">
+            <table class="w-full border-collapse text-xs">
+              <thead>
+                <tr class="bg-sand-100 text-forest">
+                  <th class="border-b border-sand-200 p-2.5 text-left font-bold w-44">Tingkat Capaian</th>
+                  <th class="border-b border-l border-sand-200 p-2 text-center font-bold">Keterlibatan Aktif</th>
+                  <th class="border-b border-l border-sand-200 p-2 text-center font-bold">Kreatif</th>
+                  <th class="border-b border-l border-sand-200 p-2 text-center font-bold">Digital Innovation</th>
+                  <th class="border-b border-l border-sand-200 p-2 text-center font-bold">Problem Solving</th>
+                  <th class="border-b border-l border-sand-200 p-2 text-center font-bold">Collaboration</th>
+                </tr>
+              </thead>
+              <tbody id="edit-report-skills-tbody" class="divide-y divide-sand-200 bg-white">
+                <!-- Dynamically rendered via renderEditReportSkillMatrix() -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 2B. Nilai & Predikat Skill (SD Template) -->
+        <div class="bg-white p-4 rounded-2xl border border-sand-200 space-y-3 hidden"
+          id="edit-report-skills-sd-section">
+          <div class="flex items-center justify-between">
+            <label class="font-extrabold text-forest text-xs flex items-center gap-1.5">
+              <span>⭐</span> <span>Nilai &amp; Predikat Skill (SD Format)</span>
+            </label>
+            <span class="text-[10px] text-forest-light">Skor 0 - 100 (Predikat otomatis terisi)</span>
           </div>
 
-          <!-- Nama Orang Tua / Wali -->
-          <div>
-            <label for="edit-parent-name" class="block font-bold mb-1 text-forest">Nama Orang Tua / Wali:</label>
-            <input type="text" id="edit-parent-name" required placeholder="Contoh: Mama Abrar / Bunda Davin"
-              class="w-full bg-sand-50 border border-sand-200 rounded-xl p-2.5 font-semibold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
-            <p class="text-[10px] text-forest-light mt-1">Nama ini akan tampil pada kartu akun orang tua dan profil portal ortu.</p>
-          </div>
-
-          <!-- Nomor WhatsApp / HP -->
-          <div>
-            <label for="edit-parent-phone" class="block font-bold mb-1 text-forest">Nomor WhatsApp / HP (Username Login):</label>
-            <input type="tel" id="edit-parent-phone" required placeholder="08xxxxxxxxxx"
-              class="w-full bg-sand-50 border border-sand-200 rounded-xl p-2.5 font-semibold font-mono text-forest focus:ring-2 focus:ring-sage focus:outline-none">
-            <p class="text-[10px] text-forest-light mt-1">Gunakan format angka standar Indonesia (misal: 08123456789).</p>
-          </div>
-
-          <!-- PIN Sandi -->
-          <div>
-            <label for="edit-parent-pin" class="block font-bold mb-1 text-forest">Sandi / PIN Masuk (4-12 Angka/Karakter):</label>
-            <input type="text" id="edit-parent-pin" required maxlength="12" placeholder="1234"
-              class="w-full bg-sand-50 border border-sand-200 rounded-xl p-2.5 font-semibold font-mono text-forest tracking-widest focus:ring-2 focus:ring-sage focus:outline-none">
-            <p class="text-[10px] text-forest-light mt-1">Sandi/PIN digunakan orang tua untuk masuk ke Portal Orang Tua.</p>
-          </div>
-
-          <div class="pt-3 border-t border-sand-200 flex items-center justify-end gap-2.5">
-            <button type="button" onclick="closeModal('modal-edit-parent')"
-              class="px-4 py-2.5 rounded-xl border border-sand-300 text-forest font-bold hover:bg-sand-100 transition">
-              Batal
-            </button>
-            <button type="submit" id="edit-parent-submit-btn"
-              class="px-5 py-2.5 rounded-xl bg-forest hover:bg-forest-light text-white font-bold shadow-soft transition flex items-center gap-1.5 garden-interactive-btn">
-              <span>💾</span>
-              <span>Simpan Perubahan</span>
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <!-- MODAL: TUTOR TEACHING SUMMARY & OBSERVATION PROGRESS DETAIL -->
-    <div id="modal-tutor-detail"
-      class="fixed inset-0 z-50 bg-forest/50 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4">
-      <div
-        class="bg-cream border border-sand-300 rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-float fade-enter max-h-[92vh] flex flex-col">
-        <!-- Header -->
-        <div class="flex items-center justify-between pb-4 border-b border-sand-200 flex-shrink-0">
-          <div class="flex items-center gap-3 min-w-0">
-            <div id="tutor-detail-avatar"
-              class="w-12 h-12 rounded-2xl bg-white border border-sand-300 flex items-center justify-center font-bold text-sage-700 shadow-soft text-base flex-shrink-0">
-              —
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <div class="bg-sand-50 p-2.5 rounded-xl border border-sand-200 text-center">
+              <label class="block text-[11px] font-bold text-forest mb-1">Aktif</label>
+              <input type="number" id="edit-report-sd-aktif" min="0" max="100" value="95"
+                oninput="handleSdScoreChange('aktif')"
+                class="w-full bg-white border border-sand-300 rounded-lg p-1.5 text-center text-sm font-extrabold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
+              <span id="edit-report-sd-pred-aktif" class="block text-[10px] font-bold text-emerald-700 mt-1">Sangat
+                Mahir</span>
             </div>
-            <div class="min-w-0">
+            <div class="bg-sand-50 p-2.5 rounded-xl border border-sand-200 text-center">
+              <label class="block text-[11px] font-bold text-forest mb-1">Kreatif</label>
+              <input type="number" id="edit-report-sd-kreatif" min="0" max="100" value="92"
+                oninput="handleSdScoreChange('kreatif')"
+                class="w-full bg-white border border-sand-300 rounded-lg p-1.5 text-center text-sm font-extrabold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
+              <span id="edit-report-sd-pred-kreatif"
+                class="block text-[10px] font-bold text-emerald-700 mt-1">Mahir</span>
+            </div>
+            <div class="bg-sand-50 p-2.5 rounded-xl border border-sand-200 text-center">
+              <label class="block text-[11px] font-bold text-forest mb-1">Digital Inov.</label>
+              <input type="number" id="edit-report-sd-digital" min="0" max="100" value="90"
+                oninput="handleSdScoreChange('digital')"
+                class="w-full bg-white border border-sand-300 rounded-lg p-1.5 text-center text-sm font-extrabold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
+              <span id="edit-report-sd-pred-digital"
+                class="block text-[10px] font-bold text-emerald-700 mt-1">Mahir</span>
+            </div>
+            <div class="bg-sand-50 p-2.5 rounded-xl border border-sand-200 text-center">
+              <label class="block text-[11px] font-bold text-forest mb-1">Problem Solv.</label>
+              <input type="number" id="edit-report-sd-problem" min="0" max="100" value="88"
+                oninput="handleSdScoreChange('problem')"
+                class="w-full bg-white border border-sand-300 rounded-lg p-1.5 text-center text-sm font-extrabold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
+              <span id="edit-report-sd-pred-problem"
+                class="block text-[10px] font-bold text-emerald-700 mt-1">Mahir</span>
+            </div>
+            <div class="bg-sand-50 p-2.5 rounded-xl border border-sand-200 text-center col-span-2 sm:col-span-1">
+              <label class="block text-[11px] font-bold text-forest mb-1">Collaboration</label>
+              <input type="number" id="edit-report-sd-collab" min="0" max="100" value="90"
+                oninput="handleSdScoreChange('collab')"
+                class="w-full bg-white border border-sand-300 rounded-lg p-1.5 text-center text-sm font-extrabold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
+              <span id="edit-report-sd-pred-collab" class="block text-[10px] font-bold text-emerald-700 mt-1">Sangat
+                Mahir</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Catatan Perkembangan Siswa / Saran Pengampu -->
+        <div class="bg-white p-4 rounded-2xl border border-sand-200 space-y-2">
+          <label class="font-extrabold text-forest text-xs flex items-center gap-1.5">
+            <span>💬</span> <span id="edit-report-notes-label">Catatan Perkembangan Siswa (Deskriptif)</span>
+          </label>
+          <textarea id="edit-report-notes" rows="4" required
+            class="w-full bg-sand-50 border border-sand-200 rounded-xl p-3 text-xs leading-relaxed focus:ring-2 focus:ring-sage focus:outline-none"
+            placeholder="Tuliskan ulasan naratif mengenai perkembangan fokus, antusiasme, dan kemandirian siswa..."></textarea>
+        </div>
+
+        <!-- 4. Kehadiran (Hitung Persentase Otomatis Sesuai Sesi Hadir) -->
+        <div class="bg-white p-4 rounded-2xl border border-sand-200 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+            <label class="font-extrabold text-forest text-xs flex items-center gap-1.5">
+              <span>📅</span> <span>Kehadiran Pertemuan Siswa</span>
+            </label>
+            <span
+              class="text-[10px] text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md font-bold">
+              ⚡ Persentase dihitung &amp; dibuat otomatis
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+            <!-- Sesi Hadir & Total Sesi Input -->
+            <div class="flex items-center gap-2 bg-sand-50 p-2.5 rounded-xl border border-sand-200">
+              <div class="flex items-center gap-1.5">
+                <label for="edit-report-attended-sessions" class="text-xs text-forest-light font-bold">Hadir:</label>
+                <input type="number" id="edit-report-attended-sessions" min="0" max="40" value="12" required
+                  oninput="handleAttendanceSessionChange()"
+                  class="w-16 bg-white border border-sand-300 rounded-lg p-1.5 text-center text-xs font-extrabold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
+              </div>
+              <span class="text-xs text-forest-light">dari</span>
+              <div class="flex items-center gap-1.5">
+                <input type="number" id="edit-report-total-sessions" min="1" max="40" value="12" required
+                  oninput="handleAttendanceSessionChange()"
+                  class="w-16 bg-white border border-sand-300 rounded-lg p-1.5 text-center text-xs font-extrabold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
+                <span class="text-xs text-forest-light font-bold">Sesi</span>
+              </div>
+            </div>
+
+            <!-- Persentase Otomatis (Terhitung Otomatis & Read-only Display) -->
+            <div class="flex items-center justify-between bg-sand-50 p-2.5 rounded-xl border border-sand-200">
+              <span class="text-xs text-forest-light font-bold">Persentase:</span>
               <div class="flex items-center gap-2">
-                <h3 id="tutor-detail-name" class="font-heading font-bold text-forest text-base sm:text-lg truncate">Detail Tutor</h3>
-                <span class="px-2 py-0.5 rounded-full bg-sage-100 text-sage-800 text-[10px] font-bold">Pendidik STEM</span>
+                <div class="flex items-center bg-emerald-100 border border-emerald-300 px-3 py-1 rounded-lg shadow-2xs">
+                  <span id="edit-report-attendance-percent-display"
+                    class="text-xs sm:text-sm font-black text-emerald-800">100%</span>
+                </div>
+                <input type="hidden" id="edit-report-attendance-percent" value="100">
+                <span id="edit-report-attendance-preview-text" class="text-[11px] font-bold text-forest-light">
+                  (12 dari 12 Pertemuan)
+                </span>
               </div>
-              <p id="tutor-detail-email" class="text-xs text-forest-light truncate">—</p>
-            </div>
-          </div>
-          <button type="button" onclick="closeModal('modal-tutor-detail')"
-            class="w-8 h-8 rounded-full bg-sand-200 hover:bg-sand-300 flex items-center justify-center text-forest font-bold transition flex-shrink-0">✕</button>
-        </div>
-
-        <!-- Scrollable Body -->
-        <div class="py-4 space-y-4 overflow-y-auto flex-1 pr-1">
-          <!-- Cumulative Stat Cards -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div class="p-3 bg-sand-50 rounded-2xl border border-sand-200 text-center">
-              <span class="text-xl block mb-0.5">🗓️</span>
-              <p class="text-[11px] font-semibold text-forest-light">Sesi Mengajar</p>
-              <p id="tutor-detail-total-sessions" class="font-heading font-black text-forest text-lg">0</p>
-            </div>
-            <div class="p-3 bg-sand-50 rounded-2xl border border-sand-200 text-center">
-              <span class="text-xl block mb-0.5">🎯</span>
-              <p class="text-[11px] font-semibold text-forest-light">Target Anak</p>
-              <p id="tutor-detail-total-target" class="font-heading font-black text-forest text-lg">0</p>
-            </div>
-            <div class="p-3 bg-emerald-50 rounded-2xl border border-emerald-200 text-center">
-              <span class="text-xl block mb-0.5">✅</span>
-              <p class="text-[11px] font-semibold text-emerald-800">Tercatat</p>
-              <p id="tutor-detail-total-observed" class="font-heading font-black text-emerald-900 text-lg">0</p>
-            </div>
-            <div class="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-center">
-              <span class="text-xl block mb-0.5">⏳</span>
-              <p class="text-[11px] font-semibold text-amber-800">Sisa Belum</p>
-              <p id="tutor-detail-total-remaining" class="font-heading font-black text-amber-900 text-lg">0</p>
             </div>
           </div>
 
-          <!-- Overall Progress Bar -->
-          <div class="p-3.5 bg-sand-50 rounded-2xl border border-sand-200">
-            <div class="flex items-center justify-between text-xs font-bold text-forest mb-1.5">
-              <span>Progres Observasi Keseluruhan</span>
-              <span id="tutor-detail-overall-percent">0% Selesai</span>
-            </div>
-            <div class="w-full bg-sand-200 rounded-full h-2.5 overflow-hidden">
-              <div id="tutor-detail-progress-bar" class="h-2.5 rounded-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
-            </div>
-            <div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-forest-light" id="tutor-detail-schools-container">
-              <!-- Schools pills -->
-            </div>
-          </div>
-
-          <!-- Teaching History & Observation Breakdown -->
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <h4 class="font-heading font-bold text-forest text-sm flex items-center gap-1.5">
-                <span>📚</span>
-                <span>Riwayat Pertemuan & Status Observasi</span>
-              </h4>
-              <span id="tutor-detail-sessions-count" class="text-xs font-semibold text-forest-light">0 pertemuan</span>
-            </div>
-            <div id="tutor-detail-sessions-list" class="space-y-2.5">
-              <!-- Dynamic session cards -->
-            </div>
+          <!-- Pilihan Cepat Kehadiran (1-Click Presets) -->
+          <div class="flex flex-wrap items-center gap-1.5 pt-1">
+            <span class="text-[10px] text-forest-light font-bold">Pilihan cepat:</span>
+            <button type="button" onclick="setAttendancePreset(12, 12)"
+              class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-sand-100 hover:bg-emerald-100 hover:text-emerald-800 border border-sand-200 transition">
+              12/12 (100% - Hadir Penuh)
+            </button>
+            <button type="button" onclick="setAttendancePreset(11, 12)"
+              class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-sand-100 hover:bg-amber-100 hover:text-amber-800 border border-sand-200 transition">
+              11/12 (92% - 1x Absen)
+            </button>
+            <button type="button" onclick="setAttendancePreset(10, 12)"
+              class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-sand-100 hover:bg-amber-100 hover:text-amber-800 border border-sand-200 transition">
+              10/12 (83% - 2x Absen)
+            </button>
+            <button type="button" onclick="setAttendancePreset(9, 12)"
+              class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-sand-100 hover:bg-orange-100 hover:text-orange-800 border border-sand-200 transition">
+              9/12 (75% - 3x Absen)
+            </button>
           </div>
         </div>
 
-        <!-- Footer -->
-        <div class="pt-3 border-t border-sand-200 flex items-center justify-between flex-shrink-0">
-          <p class="text-[11px] text-forest-light italic">Data presensi & observasi terisi otomatis dari sistem.</p>
-          <button type="button" onclick="closeModal('modal-tutor-detail')"
-            class="px-5 py-2 rounded-xl bg-forest hover:bg-forest-light text-white font-bold text-xs shadow-soft transition">
-            Tutup
+        <!-- Modal Footer Buttons -->
+        <div class="pt-3 border-t border-sand-200 flex items-center justify-end gap-3">
+          <button type="button" onclick="closeModal('modal-edit-report')"
+            class="px-4 py-2.5 rounded-xl bg-sand-200 hover:bg-sand-300 text-forest font-bold text-xs transition">
+            Batal
+          </button>
+          <button type="submit" id="btn-save-report"
+            class="px-6 py-2.5 rounded-xl bg-forest hover:bg-forest/90 text-white font-bold text-xs shadow-soft transition flex items-center gap-2">
+            <span id="save-report-spinner" class="hidden animate-spin">🌀</span>
+            <span id="save-report-btn-text">Simpan Perubahan</span>
           </button>
         </div>
+
+      </form>
+
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT PARENT ACCOUNT (Admin Exclusive) -->
+  <div id="modal-edit-parent"
+    class="fixed inset-0 z-50 bg-forest/40 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div
+      class="bg-cream w-full max-w-md rounded-3xl border border-sand-200 shadow-float overflow-hidden flex flex-col fade-enter">
+      <div class="p-5 border-b border-sand-200 flex items-center justify-between bg-sand-50">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">👨‍👩‍👧</span>
+          <div>
+            <h2 class="font-heading font-bold text-forest text-base">Edit Akun Orang Tua</h2>
+            <p class="text-xs text-forest-light">Perbarui nama orang tua, nomor HP/WhatsApp, dan sandi/PIN</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeModal('modal-edit-parent')"
+          class="w-8 h-8 rounded-full bg-sand-200 hover:bg-sand-300 flex items-center justify-center text-forest transition">✕</button>
+      </div>
+
+      <form id="edit-parent-form" onsubmit="handleSaveEditParent(event)" class="p-6 space-y-4 text-xs text-forest">
+        <input type="hidden" id="edit-parent-id">
+        <input type="hidden" id="edit-parent-student-id">
+
+        <!-- Info Siswa Terhubung -->
+        <div class="p-3.5 rounded-2xl bg-sand-100/80 border border-sand-200 space-y-1">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-forest-light block">Siswa / Anak
+            Terhubung:</span>
+          <p id="edit-parent-student-display" class="font-bold text-forest text-sm leading-tight">—</p>
+          <p id="edit-parent-school-display" class="text-[11px] text-forest-light leading-none mt-0.5">—</p>
+        </div>
+
+        <!-- Nama Orang Tua / Wali -->
+        <div>
+          <label for="edit-parent-name" class="block font-bold mb-1 text-forest">Nama Orang Tua / Wali:</label>
+          <input type="text" id="edit-parent-name" required placeholder="Contoh: Mama Abrar / Bunda Davin"
+            class="w-full bg-sand-50 border border-sand-200 rounded-xl p-2.5 font-semibold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
+          <p class="text-[10px] text-forest-light mt-1">Nama ini akan tampil pada kartu akun orang tua dan profil portal
+            ortu.</p>
+        </div>
+
+        <!-- Nomor WhatsApp / HP -->
+        <div>
+          <label for="edit-parent-phone" class="block font-bold mb-1 text-forest">Nomor WhatsApp / HP (Username
+            Login):</label>
+          <input type="tel" id="edit-parent-phone" required placeholder="08xxxxxxxxxx"
+            class="w-full bg-sand-50 border border-sand-200 rounded-xl p-2.5 font-semibold font-mono text-forest focus:ring-2 focus:ring-sage focus:outline-none">
+          <p class="text-[10px] text-forest-light mt-1">Gunakan format angka standar Indonesia (misal: 08123456789).</p>
+        </div>
+
+        <!-- PIN Sandi -->
+        <div>
+          <label for="edit-parent-pin" class="block font-bold mb-1 text-forest">Sandi / PIN Masuk (4-12
+            Angka/Karakter):</label>
+          <input type="text" id="edit-parent-pin" required maxlength="12" placeholder="1234"
+            class="w-full bg-sand-50 border border-sand-200 rounded-xl p-2.5 font-semibold font-mono text-forest tracking-widest focus:ring-2 focus:ring-sage focus:outline-none">
+          <p class="text-[10px] text-forest-light mt-1">Sandi/PIN digunakan orang tua untuk masuk ke Portal Orang Tua.
+          </p>
+        </div>
+
+        <div class="pt-3 border-t border-sand-200 flex items-center justify-end gap-2.5">
+          <button type="button" onclick="closeModal('modal-edit-parent')"
+            class="px-4 py-2.5 rounded-xl border border-sand-300 text-forest font-bold hover:bg-sand-100 transition">
+            Batal
+          </button>
+          <button type="submit" id="edit-parent-submit-btn"
+            class="px-5 py-2.5 rounded-xl bg-forest hover:bg-forest-light text-white font-bold shadow-soft transition flex items-center gap-1.5 garden-interactive-btn">
+            <span>💾</span>
+            <span>Simpan Perubahan</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: TUTOR TEACHING SUMMARY & OBSERVATION PROGRESS DETAIL -->
+  <div id="modal-tutor-detail"
+    class="fixed inset-0 z-50 bg-forest/50 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4">
+    <div
+      class="bg-cream border border-sand-300 rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-float fade-enter max-h-[92vh] flex flex-col">
+      <!-- Header -->
+      <div class="flex items-center justify-between pb-4 border-b border-sand-200 flex-shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="tutor-detail-avatar"
+            class="w-12 h-12 rounded-2xl bg-white border border-sand-300 flex items-center justify-center font-bold text-sage-700 shadow-soft text-base flex-shrink-0">
+            —
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h3 id="tutor-detail-name" class="font-heading font-bold text-forest text-base sm:text-lg truncate">Detail
+                Tutor</h3>
+              <span class="px-2 py-0.5 rounded-full bg-sage-100 text-sage-800 text-[10px] font-bold">Pendidik
+                STEM</span>
+            </div>
+            <p id="tutor-detail-email" class="text-xs text-forest-light truncate">—</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeModal('modal-tutor-detail')"
+          class="w-8 h-8 rounded-full bg-sand-200 hover:bg-sand-300 flex items-center justify-center text-forest font-bold transition flex-shrink-0">✕</button>
+      </div>
+
+      <!-- Scrollable Body -->
+      <div class="py-4 space-y-4 overflow-y-auto flex-1 pr-1">
+        <!-- Cumulative Stat Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="p-3 bg-sand-50 rounded-2xl border border-sand-200 text-center">
+            <span class="text-xl block mb-0.5">🗓️</span>
+            <p class="text-[11px] font-semibold text-forest-light">Sesi Mengajar</p>
+            <p id="tutor-detail-total-sessions" class="font-heading font-black text-forest text-lg">0</p>
+          </div>
+          <div class="p-3 bg-sand-50 rounded-2xl border border-sand-200 text-center">
+            <span class="text-xl block mb-0.5">🎯</span>
+            <p class="text-[11px] font-semibold text-forest-light">Target Anak</p>
+            <p id="tutor-detail-total-target" class="font-heading font-black text-forest text-lg">0</p>
+          </div>
+          <div class="p-3 bg-emerald-50 rounded-2xl border border-emerald-200 text-center">
+            <span class="text-xl block mb-0.5">✅</span>
+            <p class="text-[11px] font-semibold text-emerald-800">Tercatat</p>
+            <p id="tutor-detail-total-observed" class="font-heading font-black text-emerald-900 text-lg">0</p>
+          </div>
+          <div class="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-center">
+            <span class="text-xl block mb-0.5">⏳</span>
+            <p class="text-[11px] font-semibold text-amber-800">Sisa Belum</p>
+            <p id="tutor-detail-total-remaining" class="font-heading font-black text-amber-900 text-lg">0</p>
+          </div>
+        </div>
+
+        <!-- Overall Progress Bar -->
+        <div class="p-3.5 bg-sand-50 rounded-2xl border border-sand-200">
+          <div class="flex items-center justify-between text-xs font-bold text-forest mb-1.5">
+            <span>Progres Observasi Keseluruhan</span>
+            <span id="tutor-detail-overall-percent">0% Selesai</span>
+          </div>
+          <div class="w-full bg-sand-200 rounded-full h-2.5 overflow-hidden">
+            <div id="tutor-detail-progress-bar" class="h-2.5 rounded-full bg-emerald-500 transition-all duration-300"
+              style="width: 0%"></div>
+          </div>
+          <div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-forest-light"
+            id="tutor-detail-schools-container">
+            <!-- Schools pills -->
+          </div>
+        </div>
+
+        <!-- Teaching History & Observation Breakdown -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="font-heading font-bold text-forest text-sm flex items-center gap-1.5">
+              <span>📚</span>
+              <span>Riwayat Pertemuan & Status Observasi</span>
+            </h4>
+            <span id="tutor-detail-sessions-count" class="text-xs font-semibold text-forest-light">0 pertemuan</span>
+          </div>
+          <div id="tutor-detail-sessions-list" class="space-y-2.5">
+            <!-- Dynamic session cards -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="pt-3 border-t border-sand-200 flex items-center justify-between flex-shrink-0">
+        <p class="text-[11px] text-forest-light italic">Data presensi & observasi terisi otomatis dari sistem.</p>
+        <button type="button" onclick="closeModal('modal-tutor-detail')"
+          class="px-5 py-2 rounded-xl bg-forest hover:bg-forest-light text-white font-bold text-xs shadow-soft transition">
+          Tutup
+        </button>
       </div>
     </div>
+  </div>
 
-    <!-- FLOATING TOAST NOTIFICATION -->
-    <div id="toast"
-      class="fixed bottom-6 right-6 z-50 pointer-events-none transform translate-y-12 opacity-0 transition-all duration-300">
-      <div
-        class="bg-forest text-cream px-5 py-3 rounded-2xl shadow-float flex items-center gap-3 border border-sand-300 text-xs font-bold">
-        <span class="text-base" id="toast-icon">✨</span>
-        <span id="toast-msg">Perubahan tersimpan!</span>
+
+  <!-- MODAL: FORGOT PASSWORD ASSISTANCE -->
+  <div id="modal-forgot-password"
+    class="fixed inset-0 z-50 bg-[#17233F]/50 backdrop-blur-sm hidden items-center justify-center p-4 font-['Plus_Jakarta_Sans',sans-serif]">
+    <div
+      class="bg-white w-full max-w-md rounded-3xl border border-[#EAE6DF] shadow-2xl overflow-hidden flex flex-col fade-enter">
+      <div class="p-6 border-b border-[#EAE6DF] flex items-center justify-between bg-[#FDFBF7]">
+        <div>
+          <h2 class="font-heading font-bold text-[#17233F] text-base" data-i18n="forgot.title">Account Recovery
+            Assistance</h2>
+          <p class="text-xs text-slate-500 mt-0.5" data-i18n="forgot.subtitle">Reset your password or get assistance
+            from school support</p>
+        </div>
+        <button type="button" onclick="closeModal('modal-forgot-password')"
+          class="w-8 h-8 rounded-full bg-[#FAF8F5] hover:bg-slate-200 flex items-center justify-center text-slate-600 transition">✕</button>
+      </div>
+
+      <div class="p-6 space-y-4 text-xs text-[#17233F]">
+        <div>
+          <label class="block font-bold mb-1.5" data-i18n="forgot.inputLabel">Enter your Registered Email or Phone
+            Number:</label>
+          <input type="text" id="forgot-account-identifier" data-i18n-placeholder="forgot.inputPlaceholder"
+            placeholder="e.g. parent@email.com or 08123456789"
+            class="w-full bg-[#FAF8F5] border border-[#EAE6DF] rounded-2xl p-3 font-medium text-xs focus:ring-2 focus:ring-[#17233F] focus:outline-none">
+        </div>
+
+        <button type="button" id="forgot-submit-btn" onclick="handleForgotPasswordLookup()"
+          class="w-full py-3 rounded-2xl bg-[#17233F] hover:bg-[#23355B] text-white font-bold text-xs shadow-soft transition">
+          <span data-i18n="forgot.submitBtn">Check Account</span>
+        </button>
+
+        <!-- Result Message Container -->
+        <div id="forgot-result-container" class="hidden p-4 rounded-2xl text-xs space-y-2 border">
+          <!-- Dynamic feedback based on whether email exists or phone only -->
+        </div>
+      </div>
+
+      <div class="p-4 bg-[#FAF8F5] border-t border-[#EAE6DF] flex justify-end">
+        <button type="button" onclick="closeModal('modal-forgot-password')"
+          class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-white text-xs transition"
+          data-i18n="modal.close">
+          Close
+        </button>
       </div>
     </div>
+  </div>
 
-    <!-- ================= JAVASCRIPT LOGIC & STATE ================= -->
-    <script src="js/app.js?v=20261119_7"></script>
+  <!-- MODAL: PARENT PROFILE & PASSWORD SETTINGS -->
+  <div id="modal-parent-profile"
+    class="fixed inset-0 z-50 bg-[#17233F]/50 backdrop-blur-sm hidden items-center justify-center p-4 font-['Plus_Jakarta_Sans',sans-serif]">
+    <div
+      class="bg-white w-full max-w-lg rounded-3xl border border-[#EAE6DF] shadow-2xl overflow-hidden flex flex-col fade-enter max-h-[92vh]">
+      <div class="p-6 border-b border-[#EAE6DF] flex items-center justify-between bg-[#FDFBF7] flex-shrink-0">
+        <div>
+          <h2 class="font-heading font-bold text-[#17233F] text-base" data-i18n="parentProfile.title">Parent Account &
+            Security Settings</h2>
+          <p class="text-xs text-slate-500 mt-0.5" data-i18n="parentProfile.subtitle">Update your profile name, contact
+            info, and password</p>
+        </div>
+        <button type="button" onclick="closeModal('modal-parent-profile')"
+          class="w-8 h-8 rounded-full bg-[#FAF8F5] hover:bg-slate-200 flex items-center justify-center text-slate-600 transition">✕</button>
+      </div>
+
+      <form id="parent-profile-form" onsubmit="handleSaveParentProfile(event)"
+        class="p-6 space-y-4 text-xs text-[#17233F] overflow-y-auto flex-1">
+        <!-- Child Info Pill -->
+        <div class="p-3.5 rounded-2xl bg-[#FAF8F5] border border-[#EAE6DF] space-y-0.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 block"
+            data-i18n="parentProfile.childLabel">Linked Student / Child:</span>
+          <p id="parent-profile-child-display" class="font-bold text-[#17233F] text-sm">—</p>
+          <p id="parent-profile-school-display" class="text-[11px] text-slate-500">—</p>
+        </div>
+
+        <!-- Full Name -->
+        <div>
+          <label for="parent-profile-name" class="block font-bold mb-1 text-[#17233F]"
+            data-i18n="parentProfile.nameLabel">Parent / Guardian Full Name:</label>
+          <input type="text" id="parent-profile-name" required
+            class="w-full bg-[#FAF8F5] border border-[#EAE6DF] rounded-xl p-3 font-medium text-xs focus:ring-2 focus:ring-[#17233F] focus:outline-none">
+        </div>
+
+        <!-- Email -->
+        <div>
+          <label for="parent-profile-email" class="block font-bold mb-1 text-[#17233F]"
+            data-i18n="parentProfile.emailLabel">Email Address (Recommended for Recovery):</label>
+          <input type="email" id="parent-profile-email" placeholder="e.g. parent@example.com"
+            class="w-full bg-[#FAF8F5] border border-[#EAE6DF] rounded-xl p-3 font-medium text-xs focus:ring-2 focus:ring-[#17233F] focus:outline-none">
+          <p class="text-[10px] text-slate-500 mt-1" data-i18n="parentProfile.emailHelp">Adding an email enables direct
+            password reset and learning summaries.</p>
+        </div>
+
+        <!-- Phone Number -->
+        <div>
+          <label for="parent-profile-phone" class="block font-bold mb-1 text-[#17233F]"
+            data-i18n="parentProfile.phoneLabel">Mobile Phone / WhatsApp Number:</label>
+          <input type="tel" id="parent-profile-phone" required placeholder="08xxxxxxxxxx"
+            class="w-full bg-[#FAF8F5] border border-[#EAE6DF] rounded-xl p-3 font-medium text-xs font-mono focus:ring-2 focus:ring-[#17233F] focus:outline-none">
+        </div>
+
+        <!-- Divider: Security / Change Password -->
+        <div class="pt-3 border-t border-[#EAE6DF]">
+          <h3 class="font-heading font-bold text-xs text-[#17233F] mb-1" data-i18n="parentProfile.securityTitle">Change
+            Password (Optional)</h3>
+          <p class="text-[10px] text-slate-500 mb-3" data-i18n="parentProfile.securitySubtitle">Leave these fields blank
+            if you do not want to change your password.</p>
+
+          <div class="space-y-3">
+            <div>
+              <label for="parent-profile-current-pin" class="block font-semibold mb-1 text-[#17233F]"
+                data-i18n="parentProfile.currentPassLabel">Current Password:</label>
+              <input type="password" id="parent-profile-current-pin" placeholder="Enter current password"
+                class="w-full bg-[#FAF8F5] border border-[#EAE6DF] rounded-xl p-2.5 font-medium text-xs focus:ring-2 focus:ring-[#17233F] focus:outline-none">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="parent-profile-new-pin" class="block font-semibold mb-1 text-[#17233F]"
+                  data-i18n="parentProfile.newPassLabel">New Password:</label>
+                <input type="password" id="parent-profile-new-pin" placeholder="Min 4 characters"
+                  class="w-full bg-[#FAF8F5] border border-[#EAE6DF] rounded-xl p-2.5 font-medium text-xs focus:ring-2 focus:ring-[#17233F] focus:outline-none">
+              </div>
+              <div>
+                <label for="parent-profile-confirm-pin" class="block font-semibold mb-1 text-[#17233F]"
+                  data-i18n="parentProfile.confirmPassLabel">Confirm New Password:</label>
+                <input type="password" id="parent-profile-confirm-pin" placeholder="Repeat new password"
+                  class="w-full bg-[#FAF8F5] border border-[#EAE6DF] rounded-xl p-2.5 font-medium text-xs focus:ring-2 focus:ring-[#17233F] focus:outline-none">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-[#EAE6DF] flex items-center justify-end gap-2.5">
+          <button type="button" onclick="closeModal('modal-parent-profile')"
+            class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-50 transition"
+            data-i18n="modal.cancel">
+            Cancel
+          </button>
+          <button type="submit" id="parent-profile-submit-btn"
+            class="px-5 py-2.5 rounded-xl bg-[#17233F] hover:bg-[#23355B] text-white font-bold shadow-soft transition flex items-center gap-1.5">
+            <span data-i18n="parentProfile.saveBtn">Save Changes</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- FLOATING TOAST NOTIFICATION -->
+  <div id="toast"
+    class="fixed bottom-6 right-6 z-50 pointer-events-none transform translate-y-12 opacity-0 transition-all duration-300">
+    <div
+      class="bg-forest text-cream px-5 py-3 rounded-2xl shadow-float flex items-center gap-3 border border-sand-300 text-xs font-bold">
+      <span class="text-base" id="toast-icon">✨</span>
+      <span id="toast-msg">Perubahan tersimpan!</span>
+    </div>
+  </div>
+
+  <!-- ================= JAVASCRIPT LOGIC & STATE ================= -->
+  <script src="js/app.js?v=20261119_7"></script>
 </body>
 
 </html>
