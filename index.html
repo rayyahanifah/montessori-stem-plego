@@ -280,11 +280,13 @@
         <!-- Right Controls: Language Switcher, Role Badge, Logout -->
         <div class="flex items-center gap-2.5 sm:gap-3">
 
-          <!-- Admin Photo Mode Toggle (Egress Saver) -->
-          <button type="button" id="btn-toggle-photo-mode" onclick="toggleDocumentationPhotos()"
+          <!-- Photo Mode Toggle (Egress Saver) -->
+          <button type="button" id="btn-toggle-photo-mode"
             title="Kontrol Tampilan Foto Dokumentasi (Hemat Egress Supabase)"
             class="cursor-pointer px-3 py-1.5 rounded-full bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-900 border border-amber-300 text-xs font-bold transition flex items-center gap-1.5 shadow-2xs select-none">
-            <span id="photo-toggle-icon">📸</span>
+            <span id="photo-toggle-icon" class="flex items-center">
+              <svg class="w-3.5 h-3.5 text-amber-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            </span>
             <span id="photo-toggle-label" class="text-[11px] font-bold">Foto: OFF</span>
           </button>
 
@@ -848,10 +850,12 @@
                   Terkini</h2>
               </div>
               <div class="flex items-center gap-2">
-                <button type="button" id="btn-obs-photo-toggle" onclick="toggleDocumentationPhotos()"
+                <button type="button" id="btn-obs-photo-toggle"
                   title="Klik untuk mengaktifkan/menonaktifkan tampilan foto observasi"
                   class="cursor-pointer px-3 py-1 rounded-full text-xs font-bold border transition flex items-center gap-1.5 shadow-2xs bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-900 border-amber-300 select-none">
-                  <span id="obs-photo-toggle-icon">📸</span>
+                  <span id="obs-photo-toggle-icon" class="flex items-center">
+                    <svg class="w-3.5 h-3.5 text-amber-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                  </span>
                   <span id="obs-photo-toggle-text">Foto: OFF</span>
                 </button>
                 <span class="observation-source-badge" data-i18n="obs.liveSynced">Tersinkron dengan database</span>
@@ -944,7 +948,9 @@
 
             <article class="parent-report-card">
               <div class="parent-card-heading">
-                <span class="parent-card-icon is-moments" aria-hidden="true">📷</span>
+                <span class="parent-card-icon is-moments" aria-hidden="true">
+                  <svg class="w-5 h-5 text-amber-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                </span>
                 <div>
                   <span class="parent-card-eyebrow" data-i18n="parent.momentsEyebrow">Momen berharga</span>
                   <h2 data-i18n="parent.photoStripTitle">Dokumentasi Momen Pembelajaran</h2>
@@ -2352,6 +2358,23 @@
             class="w-full bg-sand-50 border border-sand-200 rounded-xl p-2.5 font-semibold font-mono text-forest tracking-widest focus:ring-2 focus:ring-sage focus:outline-none">
           <p class="text-[10px] text-forest-light mt-1">Sandi/PIN digunakan orang tua untuk masuk ke Portal Orang Tua.
           </p>
+        </div>
+
+        <!-- Status Paket Akses Foto Dokumentasi (Rp 99.000) -->
+        <div class="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="edit-parent-photo-access" class="font-bold text-amber-950 text-xs">Paket Akses Foto Permanen (Rp 99.000):</label>
+            <input type="checkbox" id="edit-parent-photo-access" class="w-4 h-4 text-emerald-600 rounded border-amber-300 focus:ring-emerald-500">
+          </div>
+          <p class="text-[10px] text-amber-800 leading-relaxed">Centang jika orang tua/siswa telah membayar paket akses foto dokumentasi selamanya.</p>
+        </div>
+
+        <!-- Link Google Drive Dokumentasi -->
+        <div>
+          <label for="edit-parent-drive-url" class="block font-bold mb-1 text-forest">Link Google Drive Arsip Dokumentasi:</label>
+          <input type="url" id="edit-parent-drive-url" placeholder="https://drive.google.com/drive/folders/..."
+            class="w-full bg-sand-50 border border-sand-200 rounded-xl p-2.5 font-semibold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
+          <p class="text-[10px] text-forest-light mt-1">Tautan folder Google Drive tempat arsip foto/video anak disimpan.</p>
         </div>
 
         <div class="pt-3 border-t border-sand-200 flex items-center justify-end gap-2.5">
