@@ -1,0 +1,6 @@
+# Local environment & API key files (never commit secrets)
+.env
+.env.*
+js/config.local.js
+node_modules/
+.vercel/

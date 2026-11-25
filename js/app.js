@@ -500,7 +500,7 @@ const i18n = {
     'parent.reportEyebrow': 'Jurnal Perjalanan Eksplorasi Belajar',
     'parent.previewStudent': 'Pratinjau anak',
     'parent.statObservations': 'Catatan observasi',
-    'parent.statMastered': 'Capaian dikuasai',
+    'parent.statMastered': 'Misi terselesaikan',
     'parent.statClass': 'Lingkungan belajar',
     'parent.reflectionEyebrow': 'Cerita dari pendidik',
     'parent.databaseBadge': 'Data tersimpan',
@@ -517,7 +517,7 @@ const i18n = {
     'parent.approvedBadge': 'Disetujui Guru',
     'parent.interestsTag': 'Minat yang Menonjol:',
     'parent.domainProgress': 'Pertumbuhan Dimensi STEM',
-    'parent.masteryScale': 'Skala: Mulai Muncul ➔ Menguasai',
+    'parent.masteryScale': 'Tahapan: Pengenalan ➔ Kolaborasi',
     'parent.photoStripTitle': 'Dokumentasi Momen Pembelajaran',
     'parent.plantTitle': 'Tanaman Belajar',
     'parent.plantDesc': 'Setiap pencapaian baru menumbuhkan daun pemahaman',
@@ -564,10 +564,10 @@ const i18n = {
     'addCurr.eloId': 'Capaian Pembelajaran (Indonesia):',
     'addCurr.cancel': 'Batal',
     'addCurr.save': 'Simpan Kurikulum',
-    'level.none': 'Belum Muncul',
-    'level.emerging': 'Mulai Muncul',
-    'level.developing': 'Berkembang',
-    'level.mastered': 'Menguasai'
+    'level.none': 'Belum Tercatat',
+    'level.emerging': 'Pengenalan & Mencoba',
+    'level.developing': 'Eksplorasi & Mengerjakan',
+    'level.mastered': 'Kolaborasi & Tuntas'
   },
   en: {
     'story.sectionAria': 'About Plego STEM Future Skills',
@@ -723,7 +723,7 @@ const i18n = {
     'parent.reportEyebrow': 'Learning Exploration Journey Journal',
     'parent.previewStudent': 'Preview child',
     'parent.statObservations': 'Observation notes',
-    'parent.statMastered': 'Milestones mastered',
+    'parent.statMastered': 'Completed missions',
     'parent.statClass': 'Learning environment',
     'parent.reflectionEyebrow': 'A note from the educator',
     'parent.databaseBadge': 'Saved records',
@@ -740,10 +740,10 @@ const i18n = {
     'parent.approvedBadge': 'Teacher Approved',
     'parent.interestsTag': 'Prominent Interests:',
     'parent.domainProgress': 'Growth Across STEM Domains',
-    'parent.masteryScale': 'Scale: Emerging ➔ Mastered',
+    'parent.masteryScale': 'Stages: Intro ➔ Collaborating',
     'parent.photoStripTitle': 'Learning Moment Highlights',
     'parent.plantTitle': 'Learning Garden',
-    'parent.plantDesc': 'Every mastered milestone nurtures a new leaf of understanding',
+    'parent.plantDesc': 'Every completed milestone nurtures a new leaf of understanding',
     'parent.tryHomeTitle': 'Weekend At-Home Extension',
     'parent.homeActTitle': 'An idea from the curriculum',
     'parent.homeActDesc': 'Explore a simple learning activity together at home.',
@@ -787,10 +787,10 @@ const i18n = {
     'addCurr.eloId': 'Learning Outcome (Indonesian):',
     'addCurr.cancel': 'Cancel',
     'addCurr.save': 'Save Curriculum',
-    'level.none': 'Not Observed',
-    'level.emerging': 'Emerging',
-    'level.developing': 'Developing',
-    'level.mastered': 'Mastered'
+    'level.none': 'Not Recorded',
+    'level.emerging': 'Intro & Trying',
+    'level.developing': 'Exploring & Building',
+    'level.mastered': 'Collaborating & Completing'
   }
 };
 
@@ -3892,6 +3892,9 @@ function renderObservations() {
     state.databaseStatus.students ? String(roster.filter(student => student.needsAttention).length) : '—';
   document.getElementById('obs-summary-recent').textContent =
     state.databaseStatus.observations ? String(feedObservations.length) : '—';
+  if (typeof renderObservationsAttendanceRing === 'function') {
+    renderObservationsAttendanceRing(feedObservations);
+  }
   if (typeof updatePhotoToggleUI === 'function') updatePhotoToggleUI();
   document.getElementById('obs-roster-hint').textContent = state.lang === 'id'
     ? 'Pilih anak untuk menambahkan catatan perkembangan.'
@@ -7472,15 +7475,458 @@ function openStudentParentPreview(studentId) {
   else renderParentHub();
 }
 
-function isObservationExcused(obs) {
-  if (!obs) return false;
-  if (obs.attendance === 'excused' || obs.attendance_status === 'excused' || obs.status === 'excused' || obs.status === 'izin') {
-    return true;
-  }
+/**
+ * Classify a public.observations row into 'hadir' | 'izin' | 'sakit' | 'absent'
+ * using optional attendance columns or anecdote/milestone text patterns.
+ */
+function classifyObservationAttendance(obs) {
+  if (!obs) return 'hadir';
+  const explicit = String(obs.attendance || obs.attendance_status || obs.status || '').trim().toLowerCase();
+  if (explicit === 'sick' || explicit === 'sakit') return 'sakit';
+  if (explicit === 'excused' || explicit === 'izin') return 'izin';
+  if (explicit === 'absent' || explicit === 'tidak_hadir' || explicit === 'tidak hadir') return 'absent';
+
   const text = String(obs.anecdote || '').trim().toLowerCase();
   const title = String(obs.milestone || '').trim().toLowerCase();
-  return text.startsWith('[izin]') || text.startsWith('izin') || text.includes('(izin)') || text.includes('[excused]')
-    || title.startsWith('[izin]') || title.startsWith('izin') || title.includes('(izin)');
+
+  // Check Sakit
+  if (
+    text.startsWith('[sakit]') || text.includes('[sakit]') || text.includes('(sakit)') ||
+    text.includes('karena sakit') || text.includes('sedang sakit') ||
+    title.startsWith('[sakit]') || title.includes('[sakit]') || title.includes('(sakit)')
+  ) {
+    return 'sakit';
+  }
+
+  // Check Izin
+  if (
+    text.startsWith('[izin]') || text.includes('[izin]') || text.includes('(izin)') ||
+    text.includes('[excused]') || text.includes('berhalangan hadir') ||
+    text.startsWith('izin ') || text === 'izin' || /\bizin\b/.test(text) && (text.includes('hadir') || text.length <= 60) ||
+    title.startsWith('[izin]') || title.includes('[izin]') || title.includes('(izin)')
+  ) {
+    return 'izin';
+  }
+
+  // Check Tidak Hadir / Absent
+  if (
+    text.startsWith('[tidak hadir]') || text.includes('[tidak hadir]') ||
+    text.includes('tidak hadir saat sesi') || title.startsWith('[tidak hadir]')
+  ) {
+    return 'absent';
+  }
+
+  return 'hadir';
+}
+window.classifyObservationAttendance = classifyObservationAttendance;
+
+function isObservationExcused(obs) {
+  return classifyObservationAttendance(obs) !== 'hadir';
+}
+
+function computeAttendanceSummary(obsList) {
+  const summary = { hadir: 0, izin: 0, sakit: 0, total: 0 };
+  (obsList || []).forEach(obs => {
+    const status = classifyObservationAttendance(obs);
+    if (status === 'sakit') {
+      summary.sakit += 1;
+      summary.total += 1;
+    } else if (status === 'izin' || status === 'absent') {
+      summary.izin += 1;
+      summary.total += 1;
+    } else {
+      summary.hadir += 1;
+      summary.total += 1;
+    }
+  });
+  return summary;
+}
+
+function renderAttendanceRingSvg(summary, size = 76, strokeWidth = 9) {
+  const { hadir, izin, sakit, total } = summary;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const cx = size / 2;
+  const cy = size / 2;
+
+  if (total === 0) {
+    return `
+      <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" class="transform -rotate-90" aria-hidden="true">
+        <circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="#E5E0D5" stroke-width="${strokeWidth}"></circle>
+      </svg>
+    `;
+  }
+
+  const segments = [
+    { count: hadir, color: '#3E7B58' },
+    { count: izin, color: '#D97706' },
+    { count: sakit, color: '#E11D48' }
+  ].filter(seg => seg.count > 0);
+
+  let offset = 0;
+  const circles = segments.map(seg => {
+    const dash = (seg.count / total) * circumference;
+    const circle = `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="${seg.color}" stroke-width="${strokeWidth}" stroke-dasharray="${dash.toFixed(2)} ${circumference.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" stroke-linecap="butt"></circle>`;
+    offset += dash;
+    return circle;
+  }).join('');
+
+  return `
+    <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" class="transform -rotate-90" aria-hidden="true">
+      <circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="#EFECE6" stroke-width="${strokeWidth}"></circle>
+      ${circles}
+    </svg>
+  `;
+}
+
+function renderObservationsAttendanceRing(feedObservations) {
+  const wrap = document.getElementById('obs-attendance-ring-wrap');
+  const labelEl = document.getElementById('obs-summary-attendance-label');
+  const hadirLbl = document.getElementById('obs-att-hadir-label');
+  const izinLbl = document.getElementById('obs-att-izin-label');
+  const sakitLbl = document.getElementById('obs-att-sakit-label');
+  const hadirEl = document.getElementById('obs-att-hadir');
+  const izinEl = document.getElementById('obs-att-izin');
+  const sakitEl = document.getElementById('obs-att-sakit');
+  if (!wrap) return;
+
+  const isId = state.lang !== 'en';
+  if (labelEl) labelEl.textContent = isId ? 'Kehadiran' : 'Attendance';
+  if (hadirLbl) hadirLbl.textContent = isId ? 'Hadir' : 'Present';
+  if (izinLbl) izinLbl.textContent = isId ? 'Izin' : 'Excused';
+  if (sakitLbl) sakitLbl.textContent = isId ? 'Sakit' : 'Sick';
+
+  // Normalize observation objects (observationsLog may use note/anecdote)
+  const normalized = (feedObservations || []).map(o => ({
+    ...o,
+    anecdote: o.anecdote || o.note || '',
+  }));
+  const summary = computeAttendanceSummary(normalized);
+  if (hadirEl) hadirEl.textContent = String(summary.hadir);
+  if (izinEl) izinEl.textContent = String(summary.izin);
+  if (sakitEl) sakitEl.textContent = String(summary.sakit);
+  wrap.innerHTML = renderAttendanceRingSvg(summary, 52);
+}
+window.renderObservationsAttendanceRing = renderObservationsAttendanceRing;
+
+function renderParentAttendanceRing(allStudentObservations) {
+  const container = document.getElementById('parent-attendance-ring-content');
+  const eyebrow = document.getElementById('parent-att-eyebrow');
+  const title = document.getElementById('parent-att-title');
+  if (!container) return;
+
+  const isId = state.lang !== 'en';
+  if (eyebrow) eyebrow.textContent = isId ? 'Rekap Kehadiran Sesi' : 'Session Attendance Summary';
+  if (title) title.textContent = isId ? 'Kehadiran' : 'Attendance';
+
+  const summary = computeAttendanceSummary(allStudentObservations);
+  const hadirPct = summary.total > 0 ? Math.round((summary.hadir / summary.total) * 100) : 0;
+
+  container.innerHTML = `
+    <div class="flex flex-col items-center gap-4">
+      <div class="relative flex-shrink-0 w-[136px] h-[136px] flex items-center justify-center my-1">
+        ${renderAttendanceRingSvg(summary, 136, 14)}
+        <div class="absolute inset-0 flex items-center justify-center text-center pointer-events-none">
+          <span class="text-2xl font-extrabold text-forest leading-none">${summary.total > 0 ? `${hadirPct}%` : '0%'}</span>
+        </div>
+      </div>
+      <div class="w-full space-y-2 text-xs">
+        <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200/80">
+          <span class="flex items-center gap-2 font-semibold text-emerald-900">
+            <span class="w-3 h-3 rounded-full bg-emerald-700 inline-block"></span>
+            <span>${isId ? 'Hadir' : 'Present'}</span>
+          </span>
+          <strong class="text-emerald-950 font-extrabold text-sm">${summary.hadir}</strong>
+        </div>
+        <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-amber-50 border border-amber-200/80">
+          <span class="flex items-center gap-2 font-semibold text-amber-900">
+            <span class="w-3 h-3 rounded-full bg-amber-600 inline-block"></span>
+            <span>${isId ? 'Izin' : 'Excused'}</span>
+          </span>
+          <strong class="text-amber-950 font-extrabold text-sm">${summary.izin}</strong>
+        </div>
+        <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-rose-50 border border-rose-200/80">
+          <span class="flex items-center gap-2 font-semibold text-rose-900">
+            <span class="w-3 h-3 rounded-full bg-rose-600 inline-block"></span>
+            <span>${isId ? 'Sakit' : 'Sick'}</span>
+          </span>
+          <strong class="text-rose-950 font-extrabold text-sm">${summary.sakit}</strong>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderParentSkillLadder(validObservations) {
+  const container = document.getElementById('parent-skill-ladder-content');
+  const eyebrow = document.getElementById('parent-ladder-eyebrow');
+  const title = document.getElementById('parent-ladder-title');
+  if (!container) return;
+
+  const isId = state.lang !== 'en';
+  if (eyebrow) eyebrow.textContent = isId ? 'Perkembangan Langkah Belajar' : 'Learning Progression Steps';
+  if (title) title.textContent = isId ? 'Tangga Skill' : 'Skill Ladder';
+
+  const stage1Count = validObservations.filter(o => o.mastery_level === 'emerging' || o.mastery_level === 'not_observed' || !o.mastery_level).length;
+  const stage2Count = validObservations.filter(o => o.mastery_level === 'developing').length;
+  const stage3Count = validObservations.filter(o => o.mastery_level === 'mastered').length;
+
+  const stages = [
+    {
+      step: 3,
+      count: stage3Count,
+      title: isId ? 'Kolaborasi & Menyelesaikan Tugas' : 'Collaborating & Completing Tasks',
+      desc: isId ? 'Menyelesaikan misi hingga tuntas dan berkolaborasi bersama teman.' : 'Completing missions thoroughly and collaborating with peers.',
+      accent: 'border-emerald-300 bg-emerald-50/95 text-emerald-950',
+      badge: 'bg-emerald-200 text-emerald-950',
+      bar: 'bg-emerald-600',
+      indentClass: 'sm:ml-10',
+    },
+    {
+      step: 2,
+      count: stage2Count,
+      title: isId ? 'Eksplorasi & Mengerjakan' : 'Exploring & Building',
+      desc: isId ? 'Aktif merangkai komponen dan mengerjakan tantangan misi.' : 'Actively assembling components and working on mission challenges.',
+      accent: 'border-sky-300 bg-sky-50/95 text-sky-950',
+      badge: 'bg-sky-200 text-sky-950',
+      bar: 'bg-sky-600',
+      indentClass: 'sm:ml-5',
+    },
+    {
+      step: 1,
+      count: stage1Count,
+      title: isId ? 'Pengenalan & Mencoba' : 'Introduction & Trying',
+      desc: isId ? 'Mengenal alat dasar dan mulai mencoba langkah awal misi.' : 'Getting familiar with tools and trying initial mission steps.',
+      accent: 'border-amber-300 bg-amber-50/95 text-amber-950',
+      badge: 'bg-amber-200 text-amber-950',
+      bar: 'bg-amber-500',
+      indentClass: 'sm:ml-0',
+    }
+  ];
+
+  const totalValid = validObservations.length;
+  container.innerHTML = totalValid === 0
+    ? `<p class="text-xs text-forest-light py-3">${isId ? 'Tangga skill akan tampil setelah ada catatan observasi sesi hadir.' : 'Skill ladder will appear once attended session observations are recorded.'}</p>`
+    : `<div class="relative pl-3 border-l-2 border-sand-300 space-y-2.5">
+        ${stages.map(st => {
+          const pct = Math.round((st.count / totalValid) * 100);
+          return `
+            <div class="relative ${st.indentClass} transition-all">
+              <span class="hidden sm:block absolute -left-3 top-1/2 w-3 h-0.5 bg-sand-300" aria-hidden="true"></span>
+              <div class="rounded-xl border p-2.5 shadow-2xs ${st.accent}">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-5 h-5 rounded-md ${st.badge} text-[10px] font-extrabold flex items-center justify-center flex-shrink-0">${st.step}</span>
+                    <span class="text-xs font-bold truncate">${escapeHTML(st.title)}</span>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${st.badge} flex-shrink-0">
+                    ${st.count} ${isId ? 'Misi' : 'Missions'}
+                  </span>
+                </div>
+                <p class="text-[11px] opacity-85 mt-1 leading-snug">${escapeHTML(st.desc)}</p>
+                <div class="w-full h-1.5 bg-white/80 rounded-full overflow-hidden mt-1.5">
+                  <div class="${st.bar} h-full rounded-full transition-all duration-500" style="width:${pct}%"></div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>`;
+}
+
+// ============================================================
+// GEMINI AI OBSERVATION SUMMARY (CACHED IN DB & LOCALSTORAGE)
+// ============================================================
+function getGeminiApiKey() {
+  if (typeof window !== 'undefined') {
+    if (window.PLEGO_GEMINI_API_KEY) return String(window.PLEGO_GEMINI_API_KEY).trim();
+    if (window.PLEGO_CONFIG && window.PLEGO_CONFIG.GEMINI_API_KEY) return String(window.PLEGO_CONFIG.GEMINI_API_KEY).trim();
+  }
+  return '';
+}
+
+function getAiSummaryEndpoint() {
+  if (typeof window !== 'undefined' && window.PLEGO_CONFIG && window.PLEGO_CONFIG.AI_SUMMARY_ENDPOINT) {
+    return String(window.PLEGO_CONFIG.AI_SUMMARY_ENDPOINT).trim();
+  }
+  if (
+    typeof window !== 'undefined' &&
+    window.location &&
+    /^https?:$/i.test(window.location.protocol) &&
+    !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname) &&
+    !getGeminiApiKey()
+  ) {
+    return '/api/ai-summary';
+  }
+  return '';
+}
+
+function isCompleteAiSummary(text) {
+  const cleaned = String(text || '').trim();
+  return cleaned.length >= 30 && /[.!?]["'”’)]?$/.test(cleaned);
+}
+
+function getCachedStudentAiSummary(student, lang) {
+  if (!student) return null;
+  const dbText = lang === 'en' ? student.ai_summary_en : student.ai_summary_id;
+  if (dbText && isCompleteAiSummary(dbText)) {
+    return {
+      text: String(dbText).trim(),
+      updatedAt: student.ai_summary_updated_at || null,
+      obsCount: typeof student.ai_summary_obs_count === 'number' ? student.ai_summary_obs_count : 0,
+      source: 'db'
+    };
+  }
+  try {
+    localStorage.removeItem(`plego_ai_summary_${student.id}_${lang}`);
+    const raw = localStorage.getItem(`plego_ai_summary_v2_${student.id}_${lang}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && isCompleteAiSummary(parsed.text)) {
+        return { ...parsed, source: 'local' };
+      }
+    }
+  } catch { }
+  return null;
+}
+
+async function saveStudentAiSummary(student, lang, text, obsCount) {
+  if (!student || !text) return;
+  const nowIso = new Date().toISOString();
+  if (lang === 'en') student.ai_summary_en = text;
+  else student.ai_summary_id = text;
+  student.ai_summary_updated_at = nowIso;
+  student.ai_summary_obs_count = obsCount;
+
+  try {
+    localStorage.setItem(`plego_ai_summary_v2_${student.id}_${lang}`, JSON.stringify({
+      text,
+      updatedAt: nowIso,
+      obsCount
+    }));
+  } catch { }
+
+  if (typeof sb !== 'undefined' && sb && student.id && !String(student.id).startsWith('mock-')) {
+    try {
+      const payload = {
+        ai_summary_updated_at: nowIso,
+        ai_summary_obs_count: obsCount,
+        ...(lang === 'en' ? { ai_summary_en: text } : { ai_summary_id: text })
+      };
+      await sb.from('students').update(payload).eq('id', student.id);
+    } catch (err) {
+      console.warn('[Supabase] AI summary save warning (run supabase/ai_summary_migration.sql if columns missing):', err);
+    }
+  }
+}
+
+const __aiSummaryInFlightKeys = new Set();
+async function generateStudentAiSummary(student, validObservations) {
+  const lang = state.lang === 'en' ? 'en' : 'id';
+  const isId = lang === 'id';
+  const apiKey = getGeminiApiKey();
+
+  if (!validObservations || validObservations.length === 0) {
+    return {
+      text: isId
+        ? 'Belum ada catatan sesi hadir yang dapat dirangkum untuk anak ini.'
+        : 'There are no attended session observations to summarize for this child yet.',
+      isPlaceholder: true
+    };
+  }
+
+  const cached = getCachedStudentAiSummary(student, lang);
+  if (cached && isCompleteAiSummary(cached.text) && cached.obsCount === validObservations.length) {
+    return { text: cached.text, updatedAt: cached.updatedAt, cached: true };
+  }
+
+  if (!apiKey && !getAiSummaryEndpoint()) {
+    return {
+      text: isId
+        ? 'Rangkuman AI belum diaktifkan pada konfigurasi environment. Tersedia ' + validObservations.length + ' catatan sesi hadir yang valid (entri izin & sakit dikecualikan).'
+        : 'AI summary is not yet enabled in the environment configuration. ' + validObservations.length + ' valid attended session notes are available (excused & sick entries excluded).',
+      needsConfig: true
+    };
+  }
+
+  const stageLabel = (lvl) => {
+    if (lvl === 'mastered') return isId ? 'Kolaborasi & Menyelesaikan Tugas' : 'Collaborating & Completing Tasks';
+    if (lvl === 'developing') return isId ? 'Eksplorasi & Mengerjakan' : 'Exploring & Building';
+    return isId ? 'Pengenalan & Mencoba' : 'Introduction & Trying';
+  };
+
+  // Strictly send ONLY valid/hadir sessions (izin & sakit excluded)
+  const recordsText = validObservations
+    .filter(obs => classifyObservationAttendance(obs) === 'hadir')
+    .slice(0, 20)
+    .map((obs, idx) => {
+      const dateStr = obs.created_at ? new Date(obs.created_at).toLocaleDateString(isId ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : (obs.time || '');
+      return `${idx + 1}. [${dateStr}] Misi: ${obs.milestone || '-'} | Tahap: ${stageLabel(obs.mastery_level)} | Catatan: ${obs.anecdote || '-'}`;
+    })
+    .join('\n');
+
+  const promptText = isId
+    ? `Anda adalah asisten pendidik plego STEM Future Skills. Buat rangkuman perkembangan belajar dan aktivitas misi siswa bernama "${student.name}" untuk orang tua berdasarkan catatan observasi sesi hadir berikut:\n\n${recordsText}\n\nAturan wajib:\n1. Tulis 2 hingga 3 kalimat lengkap yang natural, hangat, jelas, dan tuntas hingga tanda titik akhir (jangan berhenti di tengah kalimat).\n2. Sebutkan aktivitas/misi STEM nyata yang diikuti anak.\n3. JANGAN gunakan kata "menguasai" atau "mahir". Gunakan deskripsi proses belajar seperti mengenal, mencoba, mengeksplorasi, mengerjakan, berkolaborasi, atau menyelesaikan tugas.\n4. JANGAN gunakan emoji, bullet point, atau format markdown.`
+    : `You are an educator assistant at plego STEM Future Skills. Write a natural, warm, clear, and objective learning progress summary for the parents of "${student.name}" based strictly on these attended session observations:\n\n${recordsText}\n\nMandatory rules:\n1. Write 2 to 3 complete sentences in English, ending with a proper period (never stop mid-sentence).\n2. Mention concrete STEM missions/activities the child participated in.\n3. DO NOT use ambiguous labels like "mastered", "expert", or "proficient". Describe observable steps such as trying, exploring, building, collaborating, and completing tasks.\n4. DO NOT use emojis, bullet points, or markdown formatting.`;
+
+  const endpointUrl = getAiSummaryEndpoint();
+  let cleaned = '';
+  if (endpointUrl) {
+    const res = await fetch(endpointUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        studentId: student.id,
+        studentName: student.name,
+        lang,
+        prompt: promptText
+      })
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData?.error?.message || `AI Endpoint HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    const rawText = data?.summary || data?.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    cleaned = rawText.replace(/[*_`#]/g, '').trim();
+  } else {
+    const models = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-3.8-flash'];
+    const errors = [];
+    for (const model of models) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: promptText }] }],
+          generationConfig: { temperature: 0.4, maxOutputTokens: 2048 }
+        })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        const rawText = parts.map(p => p.text || '').join(' ').trim();
+        cleaned = rawText.replace(/[*_`#]/g, '').trim();
+        if (cleaned) break;
+        errors.push(`${model}: empty response`);
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        const msg = errData?.error?.message || `HTTP ${res.status}`;
+        errors.push(`${model} (${res.status}): ${msg}`);
+        if (res.status !== 404 && res.status !== 503 && res.status !== 429) {
+          throw new Error(`${model} (${res.status}): ${msg}`);
+        }
+      }
+    }
+    if (!cleaned && errors.length) {
+      throw new Error(errors[0]);
+    }
+  }
+  if (!cleaned) throw new Error('Empty response from AI summary service');
+
+  await saveStudentAiSummary(student, lang, cleaned, validObservations.length);
+  return { text: cleaned, updatedAt: new Date().toISOString(), cached: false };
 }
 
 function getMissionDriveUrl(obs, student) {
@@ -7570,25 +8016,79 @@ function renderParentHub() {
   classStat.textContent = student?.className || '—';
   classStat.title = student ? `${student.className} · ${student.schoolName}` : '';
 
-  const latestObservation = observations[0];
-  narrative.textContent = latestObservation?.anecdote
-    ? `“${latestObservation.anecdote}”`
-    : (state.lang === 'id'
-      ? 'Belum ada catatan observasi yang tersimpan untuk anak ini.'
-      : 'No observation has been recorded for this student yet.');
+  const isId = state.lang !== 'en';
+  const activeLang = state.lang === 'en' ? 'en' : 'id';
+  const aiEyebrow = document.getElementById('parent-ai-eyebrow');
+  const aiTitle = document.getElementById('parent-ai-title');
+  const aiMeta = document.getElementById('parent-ai-summary-meta');
+  if (aiEyebrow) aiEyebrow.textContent = isId ? 'Rangkuman Otomatis Sesi Hadir' : 'Automated Summary (Attended Sessions)';
+  if (aiTitle) aiTitle.textContent = isId ? 'Rangkuman Perkembangan (AI)' : 'Learning Progress Summary (AI)';
+
+  const cachedAi = getCachedStudentAiSummary(student, activeLang);
+  const needsAiUpdate = observations.length > 0 && (
+    !cachedAi ||
+    !isCompleteAiSummary(cachedAi.text) ||
+    cachedAi.obsCount !== observations.length
+  );
+
+  if (cachedAi && isCompleteAiSummary(cachedAi.text) && !needsAiUpdate) {
+    narrative.textContent = cachedAi.text;
+    if (aiMeta) {
+      const dt = cachedAi.updatedAt ? new Date(cachedAi.updatedAt).toLocaleDateString(isId ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short' }) : '';
+      aiMeta.textContent = dt ? `${isId ? 'Diperbarui' : 'Updated'} ${dt}` : (isId ? 'Tersimpan' : 'Cached');
+    }
+  } else {
+    if (aiMeta) aiMeta.textContent = isId ? `${observations.length} Sesi Hadir` : `${observations.length} Attended`;
+    if (observations.length === 0) {
+      narrative.textContent = isId
+        ? 'Belum ada catatan sesi hadir yang tersimpan untuk anak ini.'
+        : 'No attended session observations recorded for this student yet.';
+    } else if (getGeminiApiKey() || getAiSummaryEndpoint()) {
+      const flightKey = `${student?.id || 'unknown'}_${activeLang}_${observations.length}`;
+      narrative.textContent = (cachedAi && cachedAi.text)
+        ? cachedAi.text
+        : (isId ? 'Menyusun rangkuman perkembangan dengan Gemini AI...' : 'Generating learning summary with Gemini AI...');
+      if (!__aiSummaryInFlightKeys.has(flightKey)) {
+        __aiSummaryInFlightKeys.add(flightKey);
+        generateStudentAiSummary(student, observations).then(res => {
+          const el = document.getElementById('parent-narrative-text');
+          if (el && res?.text) el.textContent = res.text;
+          const metaEl = document.getElementById('parent-ai-summary-meta');
+          if (metaEl && res?.updatedAt) {
+            const dt = new Date(res.updatedAt).toLocaleDateString(isId ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short' });
+            metaEl.textContent = `${isId ? 'Diperbarui' : 'Updated'} ${dt}`;
+          }
+        }).catch(err => {
+          console.warn('[Gemini AI] auto-summary error:', err);
+          const el = document.getElementById('parent-narrative-text');
+          if (el && (!cachedAi || !cachedAi.text)) {
+            el.textContent = isId
+              ? `Gagal menyusun rangkuman AI: ${err.message}`
+              : `Failed to generate AI summary: ${err.message}`;
+          }
+        }).finally(() => {
+          __aiSummaryInFlightKeys.delete(flightKey);
+        });
+      }
+    } else {
+      narrative.textContent = isId
+        ? `Rangkuman AI belum diaktifkan pada konfigurasi environment. Tersedia ${observations.length} catatan sesi hadir yang valid (entri izin & sakit dikecualikan).`
+        : `AI summary is not yet enabled in the environment configuration. ${observations.length} valid attended session observations are recorded (excused & sick entries excluded).`;
+    }
+  }
   count.textContent = String(observations.length);
 
-  const mastered = observations.filter(observation => observation.mastery_level === 'mastered').length;
-  document.getElementById('parent-stat-mastered').textContent = String(mastered);
-  masteryCount.textContent = `${mastered} ${state.lang === 'id' ? 'capaian dikuasai' : 'mastered observations'}`;
+  const completedMissions = observations.filter(observation => observation.mastery_level === 'mastered').length;
+  document.getElementById('parent-stat-mastered').textContent = String(completedMissions);
+  masteryCount.textContent = `${completedMissions} ${isId ? 'misi kolaborasi & tuntas' : 'completed & collaborative missions'}`;
   document.getElementById('parent-plant-title').textContent =
-    `${state.lang === 'id' ? 'Tanaman Belajar' : 'Learning Garden'}${student ? ` · ${student.name}` : ''}`;
+    `${isId ? 'Tanaman Belajar' : 'Learning Garden'}${student ? ` · ${student.name}` : ''}`;
+
+  renderParentAttendanceRing(allStudentObservations);
+  renderParentSkillLadder(observations);
 
   const observationFeed = document.getElementById('parent-observation-feed');
-  const validObservations = (observations || []).filter(obs => {
-    const text = String(obs.anecdote || '').trim();
-    return !text.startsWith('[Sakit]') && !text.startsWith('[Tidak Hadir]');
-  });
+  const validObservations = observations;
   observationFeed.innerHTML = validObservations.length
     ? validObservations.slice(0, 5).map(observation => {
       const createdAt = observation.created_at ? new Date(observation.created_at) : null;
@@ -11108,7 +11608,7 @@ async function loadStudentsFromSupabase(force = false) {
     return true;
   }
   try {
-    const fullSelect = 'id, full_name, nickname, class_id, has_photo_access, photo_access_paid_at, photo_grace_started_at, drive_archive_url, classes(id, name, school_id, schools(name))';
+    const fullSelect = 'id, full_name, nickname, class_id, has_photo_access, photo_access_paid_at, photo_grace_started_at, drive_archive_url, ai_summary_id, ai_summary_en, ai_summary_updated_at, ai_summary_obs_count, classes(id, name, school_id, schools(name))';
     let query = sb.from('students')
       .select(fullSelect)
       .order('full_name');
@@ -11127,8 +11627,8 @@ async function loadStudentsFromSupabase(force = false) {
     }
     let { data, error } = await query;
 
-    // Defensive fallback if columns do not exist yet in Supabase
-    if (error && (error.code === '42703' || String(error.message || '').includes('has_photo_access'))) {
+    // Defensive fallback if optional columns (has_photo_access / ai_summary_*) do not exist yet in Supabase
+    if (error && (error.code === '42703' || /has_photo_access|ai_summary/i.test(String(error.message || '')))) {
       let fallbackQuery = sb.from('students')
         .select('id, full_name, nickname, class_id, classes(id, name, school_id, schools(name))')
         .order('full_name');
@@ -11175,6 +11675,10 @@ async function loadStudentsFromSupabase(force = false) {
       photo_access_paid_at: row.photo_access_paid_at || null,
       photo_grace_started_at: row.photo_grace_started_at || null,
       drive_archive_url: row.drive_archive_url || null,
+      ai_summary_id: row.ai_summary_id || null,
+      ai_summary_en: row.ai_summary_en || null,
+      ai_summary_updated_at: row.ai_summary_updated_at || null,
+      ai_summary_obs_count: typeof row.ai_summary_obs_count === 'number' ? row.ai_summary_obs_count : 0,
       lastObsDays: 0,
       needsAttention: false,
       _fromDB: true,

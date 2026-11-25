@@ -812,6 +812,17 @@
               <div><span class="observation-summary-label" id="obs-summary-recent-label">Catatan terbaru</span><strong
                   id="obs-summary-recent">—</strong></div>
             </article>
+            <article class="observation-summary-card" id="obs-attendance-ring-card">
+              <div id="obs-attendance-ring-wrap" class="flex-shrink-0 flex items-center justify-center"></div>
+              <div class="min-w-0">
+                <span class="observation-summary-label" id="obs-summary-attendance-label">Ringkasan Kehadiran</span>
+                <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-bold text-forest mt-0.5">
+                  <span class="text-emerald-800"><span id="obs-att-hadir-label">Hadir</span>: <strong id="obs-att-hadir">0</strong></span>
+                  <span class="text-amber-800"><span id="obs-att-izin-label">Izin</span>: <strong id="obs-att-izin">0</strong></span>
+                  <span class="text-rose-800"><span id="obs-att-sakit-label">Sakit</span>: <strong id="obs-att-sakit">0</strong></span>
+                </div>
+              </div>
+            </article>
           </div>
 
           <div class="observation-students-panel">
@@ -908,8 +919,10 @@
                 id="parent-observation-count">Memuat catatan...</strong></div>
           </article>
           <article class="parent-stat-card">
-            <span class="parent-stat-icon is-mastery" aria-hidden="true">🌟</span>
-            <div><span class="parent-stat-label" data-i18n="parent.statMastered">Capaian dikuasai</span><strong
+            <span class="parent-stat-icon is-mastery" aria-hidden="true">
+              <svg class="w-5 h-5 text-emerald-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </span>
+            <div><span class="parent-stat-label" data-i18n="parent.statMastered">Misi terselesaikan</span><strong
                 id="parent-stat-mastered">—</strong></div>
           </article>
           <article class="parent-stat-card">
@@ -921,16 +934,20 @@
 
         <div class="parent-report-grid">
           <div class="parent-report-main">
-            <article class="parent-report-card parent-reflection-card hidden">
-              <div class="parent-card-heading">
-                <span class="parent-card-icon is-reflection" aria-hidden="true">💬</span>
-                <div>
-                  <span class="parent-card-eyebrow" data-i18n="parent.reflectionEyebrow">Cerita dari pendidik</span>
-                  <h2 data-i18n="parent.summaryTitle">Rangkuman Refleksi Pendidik</h2>
+            <article id="parent-ai-summary-card" class="parent-report-card parent-reflection-card">
+              <div class="parent-card-heading flex-wrap gap-2">
+                <span class="parent-card-icon is-reflection" aria-hidden="true">
+                  <svg class="w-5 h-5 text-forest" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                </span>
+                <div class="flex-1 min-w-0">
+                  <span class="parent-card-eyebrow" id="parent-ai-eyebrow">Rangkuman Otomatis Sesi Hadir</span>
+                  <h2 id="parent-ai-title">Rangkuman Perkembangan (AI)</h2>
                 </div>
-                <span class="parent-source-badge">● <span data-i18n="parent.databaseBadge">Database</span></span>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span id="parent-ai-summary-meta" class="text-[11px] font-semibold text-forest-light bg-sand-100 px-2.5 py-1 rounded-full border border-sand-200"></span>
+                </div>
               </div>
-              <p id="parent-narrative-text" class="parent-reflection-text">Memuat catatan observasi...</p>
+              <p id="parent-narrative-text" class="parent-reflection-text">Memuat rangkuman perkembangan...</p>
             </article>
 
             <article class="parent-report-card hidden">
@@ -945,6 +962,35 @@
               </div>
               <div id="parent-progress-content" class="parent-progress-list"></div>
             </article>
+
+            <!-- Attendance Ring & Skill Ladder Row -->
+            <div id="parent-insights-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <article id="parent-attendance-ring-card" class="parent-report-card">
+                <div class="parent-card-heading">
+                  <span class="parent-card-icon bg-emerald-100 text-emerald-800" aria-hidden="true">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                  </span>
+                  <div>
+                    <span class="parent-card-eyebrow" id="parent-att-eyebrow">Rekap Kehadiran Sesi</span>
+                    <h2 id="parent-att-title">Kehadiran</h2>
+                  </div>
+                </div>
+                <div id="parent-attendance-ring-content" class="mt-2"></div>
+              </article>
+
+              <article id="parent-skill-ladder-card" class="parent-report-card">
+                <div class="parent-card-heading">
+                  <span class="parent-card-icon bg-sky-100 text-sky-800" aria-hidden="true">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+                  </span>
+                  <div>
+                    <span class="parent-card-eyebrow" id="parent-ladder-eyebrow">Perkembangan Langkah Belajar</span>
+                    <h2 id="parent-ladder-title">Tangga Skill</h2>
+                  </div>
+                </div>
+                <div id="parent-skill-ladder-content" class="mt-2"></div>
+              </article>
+            </div>
 
             <article class="parent-report-card">
               <div class="parent-card-heading">
@@ -2643,6 +2689,7 @@
   </div>
 
   <!-- ================= JAVASCRIPT LOGIC & STATE ================= -->
+  <script src="js/config.local.js" onerror="void 0"></script>
   <script src="js/app.js?v=20261119_7"></script>
 </body>
 
