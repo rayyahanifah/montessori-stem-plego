@@ -4966,11 +4966,16 @@ async function saveObservation() {
       }
     }
 
+    const matchedMission = getRelevantMissionsForStudent(student).find(m =>
+      ((typeof bText === 'function' ? bText(m, 'title') : '') || m.title_id || m.actTitle) === milestone
+    );
+
     const observation = {
       studentId: student.id,
       studentName: student.name,
       domain: 'science',
       milestone,
+      scheduleId: matchedMission?._scheduleId || null,
       time: state.lang === 'id' ? 'Baru saja' : 'Just now',
       anecdote: finalAnecdote,
       photoFile: finalPhotoFile,
@@ -5124,9 +5129,9 @@ function prepareBulkObservationItems(student, relevantMissions, studentObsList) 
     return {
       idx,
       unitId: m.id,
+      scheduleId: m._scheduleId || existingObs?.schedule_id || null,
       title: title,
       desc: (typeof bText === 'function' ? (bText(m, 'elo') || bText(m, 'description')) : '') || m.elo || m.description_id || '',
-      level: existingObs?.mastery_level || 'developing',
       attendance: defaultAttendance,
       anecdote: existingObs?.anecdote || '',
       photoFile: null,
@@ -5622,8 +5627,13 @@ async function saveBulkObservations() {
           }
         }
 
+        const resolvedScheduleId = (item.scheduleId && String(item.scheduleId).trim()) ? String(item.scheduleId).trim() : null;
+        const resolvedTutorId = await resolveTutorIdFromSchedule(resolvedScheduleId);
+
         const updatePayload = {
-          anecdote: anecdote
+          anecdote: anecdote,
+          schedule_id: resolvedScheduleId,
+          tutor_id: resolvedTutorId,
         };
         if (uploadedPhotoPath) {
           updatePayload.photo_path = uploadedPhotoPath;
@@ -5684,6 +5694,7 @@ async function saveBulkObservations() {
           studentName: student.name,
           domain: 'science',
           milestone: item.title,
+          scheduleId: item.scheduleId || null,
           time: state.lang === 'id' ? 'Baru saja' : 'Just now',
           anecdote: anecdote,
           photoFile: finalPhotoFile
@@ -7954,33 +7965,38 @@ async function generateStudentAiSummary(student, validObservations) {
   return { text: cleaned, updatedAt: new Date().toISOString(), cached: false };
 }
 
-function getMissionDriveUrl(obs, student) {
-  if (obs && obs.drive_view_url && String(obs.drive_view_url).trim().length > 5) {
-    return obs.drive_view_url.trim();
+function isGenericDriveHomeUrl(url) {
+  const clean = String(url || '').trim();
+  if (!clean) return true;
+  return /^https?:\/\/drive\.google\.com\/?(?:drive\/(?:u\/\d+\/)?home\/?)?(?:\?.*)?$/i.test(clean);
+}
+
+function getMissionDriveUrl(obs) {
+  if (!obs) return '';
+  const candidates = [
+    obs.drive_view_url,
+    obs.drive_photo_url,
+    obs.drive_url,
+    obs.drive_file_id ? `https://drive.google.com/file/d/${String(obs.drive_file_id).trim()}/view` : '',
+  ];
+  for (const raw of candidates) {
+    const trimmed = String(raw || '').trim();
+    if (trimmed.length > 5 && !isGenericDriveHomeUrl(trimmed)) {
+      return trimmed;
+    }
   }
-  if (obs && obs.drive_photo_url && String(obs.drive_photo_url).trim().length > 5) {
-    return obs.drive_photo_url.trim();
-  }
-  if (obs && obs.drive_url && String(obs.drive_url).trim().length > 5) {
-    return obs.drive_url.trim();
-  }
-  if (obs && obs.milestone && state.curriculumData && state.curriculumData.length > 0) {
+  if (obs.milestone && state.curriculumData && state.curriculumData.length > 0) {
     const matched = state.curriculumData.find(u =>
       (obs.curriculum_unit_id && u.id === obs.curriculum_unit_id) ||
       (u.title_id && String(u.title_id).toLowerCase() === String(obs.milestone).toLowerCase()) ||
       (u.title_en && String(u.title_en).toLowerCase() === String(obs.milestone).toLowerCase())
     );
-    if (matched && matched.drive_photo_url && String(matched.drive_photo_url).trim().length > 5) {
-      return matched.drive_photo_url.trim();
+    const unitDrive = String(matched?.drive_photo_url || '').trim();
+    if (unitDrive.length > 5 && !isGenericDriveHomeUrl(unitDrive)) {
+      return unitDrive;
     }
   }
-  if (student && student.drive_archive_url && String(student.drive_archive_url).trim().length > 5) {
-    return student.drive_archive_url.trim();
-  }
-  if (state.currentUser && state.currentUser.drive_archive_url && String(state.currentUser.drive_archive_url).trim().length > 5) {
-    return state.currentUser.drive_archive_url.trim();
-  }
-  return 'https://drive.google.com';
+  return '';
 }
 
 function getMissionDriveStatus(obs, student) {
@@ -8004,6 +8020,7 @@ function getMissionDriveStatus(obs, student) {
 
   return {
     isExpired,
+    hasDriveLink: Boolean(rawUrl),
     driveUrl: isExpired ? '' : rawUrl,
     expiresAt: expiresAtMs ? new Date(expiresAtMs).toISOString() : null,
     remainingDays,
@@ -8030,7 +8047,24 @@ function renderMissionDriveActionHtml(driveStatus, lang = state.lang, compact = 
     `;
   }
 
-  const url = driveStatus?.driveUrl || 'https://drive.google.com';
+  const url = driveStatus?.driveUrl || '';
+  if (!url) {
+    if (compact) {
+      return `
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sand-100 text-forest-light text-[10px] font-semibold border border-sand-200">
+          <span>${isId ? 'Drive Belum Tersedia' : 'Drive Unavailable'}</span>
+        </span>
+      `;
+    }
+    return `
+      <button type="button" disabled
+        class="w-full py-2 px-3 rounded-xl bg-sand-100 text-forest-light font-semibold text-xs border border-sand-200 flex items-center justify-center gap-1.5 cursor-not-allowed opacity-80">
+        <svg class="w-3.5 h-3.5 text-forest-light" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636a9 9 0 010 12.728M5.636 18.364a9 9 0 010-12.728M12 9v4m0 4h.01"/></svg>
+        <span>${isId ? 'Link Google Drive Belum Tersedia' : 'Google Drive Link Unavailable'}</span>
+      </button>
+    `;
+  }
+
   if (compact) {
     return `
       <a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer"
@@ -12544,6 +12578,38 @@ async function saveCurriculumToSupabase(item) {
   }
 }
 
+async function resolveTutorIdFromSchedule(scheduleId) {
+  const cleanScheduleId = scheduleId && String(scheduleId).trim() ? String(scheduleId).trim() : null;
+  if (!cleanScheduleId) return null;
+
+  let candidateTutorId = null;
+  const matchedSchedule = (state.scheduleItems || []).find(sa => sa.id === cleanScheduleId);
+  if (matchedSchedule && matchedSchedule.tutorId && String(matchedSchedule.tutorId).trim()) {
+    candidateTutorId = String(matchedSchedule.tutorId).trim();
+  } else if (typeof sb !== 'undefined' && sb) {
+    try {
+      const { data } = await sb
+        .from('schedule_assignments')
+        .select('tutor_id')
+        .eq('id', cleanScheduleId)
+        .maybeSingle();
+      if (data && data.tutor_id && String(data.tutor_id).trim()) {
+        candidateTutorId = String(data.tutor_id).trim();
+      }
+    } catch (e) {
+      console.warn('[Supabase] resolveTutorIdFromSchedule lookup warning:', e);
+    }
+  }
+
+  if (!candidateTutorId) return null;
+  // Validate against loaded tutors list if available so we never trigger observations_tutor_id_fkey
+  if (Array.isArray(state.tutors) && state.tutors.length > 0) {
+    const existsInTutors = state.tutors.some(t => t.id === candidateTutorId);
+    if (!existsInTutors) return null;
+  }
+  return candidateTutorId;
+}
+
 // INSERT observation to Supabase
 async function saveObservationToSupabase(obs) {
   if (!['admin', 'teacher'].includes(state.currentUser?.role)) {
@@ -12553,6 +12619,7 @@ async function saveObservationToSupabase(obs) {
   // Find student UUID (if loaded from DB)
   const student = state.allStudents.find(s => s.name === obs.studentName || s.id === obs.studentId);
   if (!student || !student._fromDB) {
+    window.__lastObsSaveError = 'Student record not synced from database';
     console.warn('[Supabase] Student not from DB, skipping observation INSERT');
     return null;
   }
@@ -12561,14 +12628,18 @@ async function saveObservationToSupabase(obs) {
   let photoUploadInProgress = false;
   try {
     window.__lastObsSaveError = null;
+    const resolvedScheduleId = (obs.scheduleId && String(obs.scheduleId).trim())
+      ? String(obs.scheduleId).trim()
+      : (obs.schedule_id && String(obs.schedule_id).trim() ? String(obs.schedule_id).trim() : null);
+    const resolvedTutorId = await resolveTutorIdFromSchedule(resolvedScheduleId);
+
     const payload = {
       student_id: student.id,
-      milestone: obs.milestone || null,
-      anecdote: obs.anecdote,
+      schedule_id: resolvedScheduleId,
+      tutor_id: resolvedTutorId,
+      milestone: obs.milestone ? String(obs.milestone) : null,
+      anecdote: obs.anecdote ? String(obs.anecdote) : '',
     };
-    if (obs.level) {
-      payload.mastery_level = obs.level;
-    }
     if (obs.photoFile) {
       let fileToUpload = obs.photoFile;
       const isHeic = fileToUpload.type === 'image/heic' || fileToUpload.type === 'image/heif' || (fileToUpload.name || '').toLowerCase().endsWith('.heic') || (fileToUpload.name || '').toLowerCase().endsWith('.heif');
@@ -12624,34 +12695,21 @@ async function saveObservationToSupabase(obs) {
         if (driveResult.drive_expires_at) payload.drive_expires_at = driveResult.drive_expires_at;
       }
     }
-    // Relaxed tutor_id assignment: all tutors can record observations for any child
-    const tutorProfile = (state.tutors || []).find(tutor =>
-      String(tutor.email || '').toLowerCase() === String(state.currentUser?.email || '').toLowerCase() ||
-      tutor.id === state.currentUser?.tutorId ||
-      tutor.id === state.currentUser?.id
-    );
-    const assignedTutor = state.currentUser?.tutorId ||
-      tutorProfile?.id ||
-      state.currentUser?.id ||
-      (state.tutors && state.tutors[0]?.id) ||
-      null;
-    if (assignedTutor) {
-      payload.tutor_id = assignedTutor;
-    }
     let { data, error } = await sb.from('observations').insert([payload]).select().single();
 
     // Defensive fallback if drive_upload_and_expiry.sql columns haven't been added yet or mastery_level is NOT NULL
     if (error && (error.code === '42703' || error.code === '23502' || /drive_file_id|drive_view_url|drive_uploaded_at|drive_expires_at|original_photo_path|has_original_photo|mastery_level/i.test(String(error.message || '')))) {
       const corePayload = {
         student_id: payload.student_id,
+        schedule_id: payload.schedule_id || null,
+        tutor_id: payload.tutor_id || null,
         milestone: payload.milestone,
         anecdote: payload.anecdote,
       };
       if (error.code === '23502' || String(error.message || '').includes('mastery_level')) {
-        corePayload.mastery_level = obs.level || 'not_observed';
+        corePayload.mastery_level = 'not_observed';
       }
       if (payload.photo_path) corePayload.photo_path = payload.photo_path;
-      if (payload.tutor_id) corePayload.tutor_id = payload.tutor_id;
       if (payload.drive_photo_url) corePayload.drive_photo_url = payload.drive_photo_url;
       const fbRes = await sb.from('observations').insert([corePayload]).select().single();
       data = fbRes.data;
