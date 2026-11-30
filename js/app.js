@@ -4959,9 +4959,7 @@ async function saveObservation() {
     }
 
     let finalAnecdote = anecdote;
-    let finalLevel = state.obsLevel;
     if (isAbsent) {
-      finalLevel = 'not_observed';
       const prefix = state.obsAttendance === 'sick' ? '[Sakit]' : state.obsAttendance === 'excused' ? '[Izin]' : '[Tidak Hadir]';
       if (!finalAnecdote.startsWith(prefix)) {
         finalAnecdote = `${prefix} ${finalAnecdote}`.trim();
@@ -4973,7 +4971,6 @@ async function saveObservation() {
       studentName: student.name,
       domain: 'science',
       milestone,
-      level: finalLevel,
       time: state.lang === 'id' ? 'Baru saja' : 'Just now',
       anecdote: finalAnecdote,
       photoFile: finalPhotoFile,
@@ -5521,31 +5518,6 @@ function renderBulkObservationList() {
         </div>
       </div>
 
-      <!-- Tingkat Capaian untuk Misi Ini -->
-      <div class="${isAbsent ? 'opacity-60' : ''}">
-        <label class="block font-bold text-forest text-[11px] mb-1">Tingkat Capaian:</label>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5" id="obs-bulk-levels-${idx}">
-          ${['not_observed', 'emerging', 'developing', 'mastered'].map(lvl => {
-            const isSelected = item.level === lvl;
-            const colorClasses = lvl === 'not_observed' ? 'bg-sand-100 text-forest border-sand-300'
-              : lvl === 'emerging' ? 'bg-amber-100 text-amber-900 border-amber-300'
-                : lvl === 'developing' ? 'bg-sky-100 text-sky-900 border-sky-300'
-                  : 'bg-emerald-100 text-emerald-900 border-emerald-300';
-            const ring = isSelected ? 'ring-2 ring-forest font-bold shadow-2xs' : 'opacity-85';
-            const label = lvl === 'not_observed' ? (state.lang === 'id' ? 'Belum Muncul' : 'None')
-              : lvl === 'emerging' ? (state.lang === 'id' ? 'Mulai Muncul' : 'Emerging')
-                : lvl === 'developing' ? (state.lang === 'id' ? 'Berkembang' : 'Developing')
-                  : (state.lang === 'id' ? 'Menguasai' : 'Mastered');
-            return `
-              <button type="button" onclick="setBulkItemLevel(${idx}, '${lvl}')"
-                class="p-1.5 rounded-lg border text-center transition text-xs ${colorClasses} ${ring}">
-                ${label}
-              </button>
-            `;
-          }).join('')}
-        </div>
-      </div>
-
       <!-- Catatan Anekdot untuk Misi Ini -->
       <div>
         <label class="block font-bold text-forest text-[11px] mb-1">Catatan Anekdot:</label>
@@ -5584,6 +5556,11 @@ async function saveBulkObservations() {
     return;
   }
 
+  if (!student._fromDB) {
+    showToast(state.lang === 'id' ? 'Data siswa belum tersinkron dengan database Supabase.' : 'Student record is not synced with Supabase.', '⚠️');
+    return;
+  }
+
   const saveBtn = document.getElementById('btn-save-obs');
   const spinner = document.getElementById('save-obs-spinner');
   const btnText = document.getElementById('save-obs-btn-text');
@@ -5593,6 +5570,7 @@ async function saveBulkObservations() {
   let savedCount = 0;
   let updatedCount = 0;
   let errorCount = 0;
+  const errorMessages = [];
 
   try {
     for (let i = 0; i < items.length; i++) {
@@ -5627,24 +5605,24 @@ async function saveBulkObservations() {
         }
       }
 
-      const finalLevel = isAbsent ? 'not_observed' : item.level;
-
       // If already exists in Supabase
       if (item.existingId) {
         let uploadedPhotoPath = null;
         if (finalPhotoFile) {
           const extensionByType = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
           let extension = extensionByType[finalPhotoFile.type] || 'jpg';
-          uploadedPhotoPath = `${student.id}/${state.currentUser.id}/${crypto.randomUUID()}.${extension}`;
+          uploadedPhotoPath = `${student.id}/${state.currentUser?.id || 'tutor'}/${crypto.randomUUID()}.${extension}`;
           const uploadContentType = extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : 'image/jpeg';
           const { error: uploadError } = await sb.storage
             .from('student-observation-photos')
             .upload(uploadedPhotoPath, finalPhotoFile, { contentType: uploadContentType, upsert: false });
-          if (uploadError) console.warn('[Bulk] Photo upload failed:', uploadError);
+          if (uploadError) {
+            console.warn('[Bulk] Photo upload failed:', uploadError);
+            uploadedPhotoPath = null;
+          }
         }
 
         const updatePayload = {
-          mastery_level: finalLevel,
           anecdote: anecdote
         };
         if (uploadedPhotoPath) {
@@ -5676,10 +5654,7 @@ async function saveBulkObservations() {
           .single();
 
         if (updateError && (updateError.code === '42703' || /drive_file_id|drive_view_url|drive_uploaded_at|drive_expires_at|original_photo_path|has_original_photo/i.test(String(updateError.message || '')))) {
-          const coreUpdate = {
-            mastery_level: finalLevel,
-            anecdote: anecdote,
-          };
+          const coreUpdate = { anecdote: anecdote };
           if (uploadedPhotoPath) coreUpdate.photo_path = uploadedPhotoPath;
           if (updatePayload.drive_photo_url) coreUpdate.drive_photo_url = updatePayload.drive_photo_url;
           const fbUpd = await sb.from('observations').update(coreUpdate).eq('id', item.existingId).select().single();
@@ -5690,6 +5665,7 @@ async function saveBulkObservations() {
         if (updateError) {
           console.warn('[Bulk] Update failed:', updateError);
           errorCount++;
+          errorMessages.push(`${item.title}: ${updateError.message || updateError.code || 'Update failed'}`);
         } else {
           updatedCount++;
           const idxInState = state.databaseObservations.findIndex(o => o.id === item.existingId);
@@ -5702,19 +5678,20 @@ async function saveBulkObservations() {
         }
       } else {
         // Create new observation
+        window.__lastObsSaveError = null;
         const obsPayload = {
           studentId: student.id,
           studentName: student.name,
           domain: 'science',
           milestone: item.title,
-          level: finalLevel,
           time: state.lang === 'id' ? 'Baru saja' : 'Just now',
           anecdote: anecdote,
           photoFile: finalPhotoFile
         };
         const saved = await saveObservationToSupabase(obsPayload);
-        if (saved) {
+        if (saved && saved.id) {
           savedCount++;
+          item.existingId = saved.id;
           try {
             await signObservationPhotos([saved]);
           } catch (e) { }
@@ -5722,21 +5699,33 @@ async function saveBulkObservations() {
           if (state.databaseObservationCount !== null) state.databaseObservationCount += 1;
         } else {
           errorCount++;
+          errorMessages.push(`${item.title}: ${window.__lastObsSaveError || 'Insert failed'}`);
         }
       }
     }
 
-    applyDatabaseObservations();
-    closeModal('modal-observation');
-    renderView();
-
     const totalSuccess = savedCount + updatedCount;
     if (totalSuccess > 0) {
+      await loadObservationsFromSupabase(true);
+      applyDatabaseObservations();
+    }
+
+    if (errorCount === 0 && totalSuccess > 0) {
+      closeModal('modal-observation');
+      renderView();
       showToast(state.lang === 'id'
-        ? `Berhasil menyimpan data ${totalSuccess} misi (${savedCount} baru, ${updatedCount} diperbarui).`
-        : `Successfully saved ${totalSuccess} missions.`, '✅');
+        ? `Berhasil menyimpan ${totalSuccess} misi (${savedCount} baru, ${updatedCount} diperbarui) ke Supabase.`
+        : `Successfully saved ${totalSuccess} missions (${savedCount} new, ${updatedCount} updated) to Supabase.`, '✅');
+    } else if (totalSuccess > 0 && errorCount > 0) {
+      renderView();
+      if (typeof renderBulkMissionList === 'function') renderBulkMissionList();
+      showToast(state.lang === 'id'
+        ? `${totalSuccess} misi tersimpan, ${errorCount} gagal: ${errorMessages[0]}`
+        : `${totalSuccess} missions saved, ${errorCount} failed: ${errorMessages[0]}`, '⚠️');
     } else if (errorCount > 0) {
-      showToast(state.lang === 'id' ? 'Gagal menyimpan data misi massal.' : 'Failed to save bulk missions.', '❌');
+      showToast(state.lang === 'id'
+        ? `Gagal menyimpan misi ke Supabase: ${errorMessages[0]}`
+        : `Failed to save missions to Supabase: ${errorMessages[0]}`, '❌');
     }
   } catch (err) {
     console.error('[saveBulkObservations] Error:', err);
@@ -5744,7 +5733,7 @@ async function saveBulkObservations() {
   } finally {
     if (saveBtn) saveBtn.disabled = false;
     if (spinner) spinner.classList.add('hidden');
-    if (btnText) btnText.textContent = state.lang === 'id' ? 'Simpan Observasi (Catat)' : 'Save Observation';
+    if (btnText) btnText.textContent = state.lang === 'id' ? `Save All Missions (${items.length})` : `Save All Missions (${items.length})`;
   }
 }
 
@@ -12571,12 +12560,15 @@ async function saveObservationToSupabase(obs) {
   let uploadedPhotoPath = '';
   let photoUploadInProgress = false;
   try {
+    window.__lastObsSaveError = null;
     const payload = {
       student_id: student.id,
-      mastery_level: obs.level || 'developing',
       milestone: obs.milestone || null,
       anecdote: obs.anecdote,
     };
+    if (obs.level) {
+      payload.mastery_level = obs.level;
+    }
     if (obs.photoFile) {
       let fileToUpload = obs.photoFile;
       const isHeic = fileToUpload.type === 'image/heic' || fileToUpload.type === 'image/heif' || (fileToUpload.name || '').toLowerCase().endsWith('.heic') || (fileToUpload.name || '').toLowerCase().endsWith('.heif');
@@ -12648,14 +12640,16 @@ async function saveObservationToSupabase(obs) {
     }
     let { data, error } = await sb.from('observations').insert([payload]).select().single();
 
-    // Defensive fallback if drive_upload_and_expiry.sql columns haven't been added yet
-    if (error && (error.code === '42703' || /drive_file_id|drive_view_url|drive_uploaded_at|drive_expires_at|original_photo_path|has_original_photo/i.test(String(error.message || '')))) {
+    // Defensive fallback if drive_upload_and_expiry.sql columns haven't been added yet or mastery_level is NOT NULL
+    if (error && (error.code === '42703' || error.code === '23502' || /drive_file_id|drive_view_url|drive_uploaded_at|drive_expires_at|original_photo_path|has_original_photo|mastery_level/i.test(String(error.message || '')))) {
       const corePayload = {
         student_id: payload.student_id,
-        mastery_level: payload.mastery_level,
         milestone: payload.milestone,
         anecdote: payload.anecdote,
       };
+      if (error.code === '23502' || String(error.message || '').includes('mastery_level')) {
+        corePayload.mastery_level = obs.level || 'not_observed';
+      }
       if (payload.photo_path) corePayload.photo_path = payload.photo_path;
       if (payload.tutor_id) corePayload.tutor_id = payload.tutor_id;
       if (payload.drive_photo_url) corePayload.drive_photo_url = payload.drive_photo_url;
@@ -12668,6 +12662,7 @@ async function saveObservationToSupabase(obs) {
     console.log('[Supabase] observation INSERT ok:', data.id);
     return data;
   } catch (err) {
+    window.__lastObsSaveError = err?.message || String(err);
     console.warn('[Supabase] INSERT observation error:', err);
     let cleanupError = null;
     if (uploadedPhotoPath) {
