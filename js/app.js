@@ -3811,9 +3811,13 @@ async function handleSaveScheduledLesson(e) {
     showToast(`${state.lang === 'id' ? 'Gagal menyimpan jadwal' : 'Could not save schedule'}: ${error.message}`, '⚠️');
     return;
   }
-  await loadScheduleFromSupabase();
+  await loadScheduleFromSupabase(true);
   closeModal('modal-schedule-lesson');
+  if (state.activeClassId && state.activeClassId !== classId) {
+    await setActiveClass(classId);
+  }
   renderPlanner();
+  if (state.currentView === 'dashboard' && typeof renderDashboard === 'function') renderDashboard();
   showToast(state.lang === 'id' ? 'Slot pembelajaran berhasil ditambahkan!' : 'Lesson slot added!', '📅');
 }
 
@@ -3836,6 +3840,9 @@ async function deletePlanItem(id) {
   }
   state.scheduleItems = state.scheduleItems.filter(item => item.id !== id);
   renderPlanner();
+  await loadScheduleFromSupabase(true);
+  renderPlanner();
+  if (state.currentView === 'dashboard' && typeof renderDashboard === 'function') renderDashboard();
   showToast(state.lang === 'id' ? 'Jadwal dihapus dari database.' : 'Schedule deleted from the database.', '🗑️');
 }
 
@@ -5642,14 +5649,43 @@ async function saveBulkObservations() {
         };
         if (uploadedPhotoPath) {
           updatePayload.photo_path = uploadedPhotoPath;
+          updatePayload.original_photo_path = uploadedPhotoPath;
+          updatePayload.has_original_photo = true;
+          const driveResult = await uploadMissionPhotoToDrive({
+            file: finalPhotoFile,
+            student,
+            missionName: item.title || 'STEM Mission',
+            date: new Date().toISOString().slice(0, 10),
+          });
+          if (driveResult) {
+            if (driveResult.drive_file_id) updatePayload.drive_file_id = driveResult.drive_file_id;
+            if (driveResult.drive_view_url) {
+              updatePayload.drive_view_url = driveResult.drive_view_url;
+              updatePayload.drive_photo_url = driveResult.drive_view_url;
+            }
+            if (driveResult.drive_uploaded_at) updatePayload.drive_uploaded_at = driveResult.drive_uploaded_at;
+            if (driveResult.drive_expires_at) updatePayload.drive_expires_at = driveResult.drive_expires_at;
+          }
         }
 
-        const { data: updatedData, error: updateError } = await sb
+        let { data: updatedData, error: updateError } = await sb
           .from('observations')
           .update(updatePayload)
           .eq('id', item.existingId)
           .select()
           .single();
+
+        if (updateError && (updateError.code === '42703' || /drive_file_id|drive_view_url|drive_uploaded_at|drive_expires_at|original_photo_path|has_original_photo/i.test(String(updateError.message || '')))) {
+          const coreUpdate = {
+            mastery_level: finalLevel,
+            anecdote: anecdote,
+          };
+          if (uploadedPhotoPath) coreUpdate.photo_path = uploadedPhotoPath;
+          if (updatePayload.drive_photo_url) coreUpdate.drive_photo_url = updatePayload.drive_photo_url;
+          const fbUpd = await sb.from('observations').update(coreUpdate).eq('id', item.existingId).select().single();
+          updatedData = fbUpd.data;
+          updateError = fbUpd.error;
+        }
 
         if (updateError) {
           console.warn('[Bulk] Update failed:', updateError);
@@ -7930,6 +7966,9 @@ async function generateStudentAiSummary(student, validObservations) {
 }
 
 function getMissionDriveUrl(obs, student) {
+  if (obs && obs.drive_view_url && String(obs.drive_view_url).trim().length > 5) {
+    return obs.drive_view_url.trim();
+  }
   if (obs && obs.drive_photo_url && String(obs.drive_photo_url).trim().length > 5) {
     return obs.drive_photo_url.trim();
   }
@@ -7953,6 +7992,154 @@ function getMissionDriveUrl(obs, student) {
     return state.currentUser.drive_archive_url.trim();
   }
   return 'https://drive.google.com';
+}
+
+function getMissionDriveStatus(obs, student) {
+  const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
+  let expiresAtMs = null;
+
+  if (obs && obs.drive_expires_at) {
+    const parsed = new Date(obs.drive_expires_at).getTime();
+    if (!Number.isNaN(parsed)) expiresAtMs = parsed;
+  } else if (obs && obs.drive_uploaded_at) {
+    const uploadedMs = new Date(obs.drive_uploaded_at).getTime();
+    if (!Number.isNaN(uploadedMs)) expiresAtMs = uploadedMs + FOURTEEN_DAYS_MS;
+  } else if (obs && obs.created_at && (obs.drive_view_url || obs.drive_photo_url || obs.drive_file_id)) {
+    const createdMs = new Date(obs.created_at).getTime();
+    if (!Number.isNaN(createdMs)) expiresAtMs = createdMs + FOURTEEN_DAYS_MS;
+  }
+
+  const isExpired = Boolean(expiresAtMs && Date.now() >= expiresAtMs);
+  const remainingDays = expiresAtMs ? Math.max(0, Math.ceil((expiresAtMs - Date.now()) / (24 * 60 * 60 * 1000))) : 14;
+  const rawUrl = getMissionDriveUrl(obs, student);
+
+  return {
+    isExpired,
+    driveUrl: isExpired ? '' : rawUrl,
+    expiresAt: expiresAtMs ? new Date(expiresAtMs).toISOString() : null,
+    remainingDays,
+  };
+}
+
+function renderMissionDriveActionHtml(driveStatus, lang = state.lang, compact = false) {
+  const isId = lang !== 'en';
+  if (driveStatus && driveStatus.isExpired) {
+    if (compact) {
+      return `
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-100 text-rose-800 text-[10px] font-bold border border-rose-200"
+          title="${isId ? 'Tautan Google Drive telah kedaluwarsa setelah 14 hari.' : 'Google Drive link expired after 14 days.'}">
+          <span>Expired</span>
+        </span>
+      `;
+    }
+    return `
+      <div class="w-full py-2 px-3 rounded-xl bg-rose-50 text-rose-800 font-bold text-xs border border-rose-200 flex items-center justify-center gap-1.5"
+        title="${isId ? 'Tautan Google Drive telah kedaluwarsa setelah 14 hari.' : 'Google Drive link expired after 14 days.'}">
+        <svg class="w-3.5 h-3.5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>${isId ? 'Expired (Kedaluwarsa 14 Hari)' : 'Expired (14-Day Limit)'}</span>
+      </div>
+    `;
+  }
+
+  const url = driveStatus?.driveUrl || 'https://drive.google.com';
+  if (compact) {
+    return `
+      <a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer"
+        onclick="event.stopPropagation()"
+        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 text-[10px] font-bold border border-sky-200 transition">
+        <svg class="w-3 h-3 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+        <span>Drive</span>
+      </a>
+    `;
+  }
+  return `
+    <a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer"
+      class="w-full py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-2xs transition flex items-center justify-center gap-1.5">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+      <span>${isId ? 'Buka Google Drive Misi Ini' : 'Open Google Drive for this Mission'}</span>
+    </a>
+  `;
+}
+
+function fileToBase64Payload(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const commaIdx = result.indexOf(',');
+      const base64Data = commaIdx >= 0 ? result.slice(commaIdx + 1) : result;
+      resolve({
+        base64Data,
+        mimeType: file.type || 'image/jpeg',
+      });
+    };
+    reader.onerror = () => reject(reader.error || new Error('Failed to read file as base64'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadMissionPhotoToDrive({ file, student, missionName, date }) {
+  if (!file || !student) return null;
+  try {
+    const { base64Data, mimeType } = await fileToBase64Payload(file);
+    const bodyPayload = {
+      base64Data,
+      mimeType,
+      schoolName: student.schoolName && student.schoolName !== '—' ? student.schoolName : 'PLEGO STEM',
+      className: student.className && student.className !== '—' ? student.className : 'General',
+      studentName: student.name || 'Student',
+      missionName: missionName || 'STEM Mission',
+      date: date || new Date().toISOString().slice(0, 10),
+    };
+
+    const isLocalHost = typeof window !== 'undefined' && window.location && /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
+    const configuredEndpoint = typeof window !== 'undefined' && window.PLEGO_CONFIG?.DRIVE_UPLOAD_ENDPOINT
+      ? String(window.PLEGO_CONFIG.DRIVE_UPLOAD_ENDPOINT).trim()
+      : '';
+
+    let res = null;
+    if (!isLocalHost || configuredEndpoint) {
+      res = await fetch(configuredEndpoint || '/api/upload-drive', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyPayload),
+      });
+    }
+
+    if (!res || res.status === 404 || res.status === 405) {
+      // Fallback for local static dev without Vercel serverless runtime
+      const localScriptUrl = window.PLEGO_CONFIG?.GOOGLE_DRIVE_APPS_SCRIPT_URL ||
+        'https://script.google.com/macros/s/AKfycbzmKvJe0iLV9xSg1oGK_93NfP3KfhyW1IH17VxHq7HKRi6UliYBzReYdnuh2TOK9IYK/exec';
+      res = await fetch(localScriptUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(bodyPayload),
+      });
+    }
+
+    if (!res || !res.ok) {
+      console.warn('[DriveUpload] Upload endpoint returned HTTP', res?.status);
+      return null;
+    }
+
+    const data = await res.json().catch(() => ({}));
+    const uploadedAt = data.drive_uploaded_at || new Date().toISOString();
+    const expiresAt = data.drive_expires_at || new Date(new Date(uploadedAt).getTime() + 14 * 24 * 60 * 60 * 1000).toISOString();
+    const fileId = data.drive_file_id || data.fileId || data.id || null;
+    const viewUrl = data.drive_view_url || data.viewUrl || data.webViewLink || data.url || (fileId ? `https://drive.google.com/file/d/${fileId}/view` : null);
+
+    if (!fileId && !viewUrl) return null;
+    return {
+      drive_file_id: fileId,
+      drive_view_url: viewUrl,
+      drive_uploaded_at: uploadedAt,
+      drive_expires_at: expiresAt,
+    };
+  } catch (err) {
+    console.warn('[DriveUpload] Non-fatal Drive upload warning:', err);
+    return null;
+  }
 }
 
 function renderParentHub() {
@@ -8327,7 +8514,7 @@ function renderParentPhotoFeed(observations) {
             const timestamp = createdAt && !Number.isNaN(createdAt.getTime())
               ? createdAt.toLocaleDateString(state.lang === 'id' ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })
               : (obs.time || '');
-            const missionDrive = getMissionDriveUrl(obs, currentStudent);
+            const missionDriveStatus = getMissionDriveStatus(obs, currentStudent);
             const domain = getDomainColor(obs.domain);
 
             return `
@@ -8357,11 +8544,7 @@ function renderParentPhotoFeed(observations) {
                     </span>
                   </div>
 
-                  <a href="${escapeHTML(missionDrive)}" target="_blank" rel="noopener noreferrer"
-                    class="w-full py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-2xs transition flex items-center justify-center gap-1.5">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                    <span>${state.lang === 'id' ? 'Buka Google Drive Misi Ini' : 'Open Google Drive for this Mission'}</span>
-                  </a>
+                  ${renderMissionDriveActionHtml(missionDriveStatus, state.lang, false)}
                 </div>
               </div>
             `;
@@ -8562,11 +8745,12 @@ function renderParentPhotoFeed(observations) {
           const timestamp = createdAt && !Number.isNaN(createdAt.getTime())
             ? createdAt.toLocaleDateString(state.lang === 'id' ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })
             : (obs.time || '');
-          const missionDrive = getMissionDriveUrl(obs, currentStudent);
+          const missionDriveStatus = getMissionDriveStatus(obs, currentStudent);
           const domain = getDomainColor(obs.domain);
+          const origPath = obs.original_photo_path || obs.photo_path;
           let rawPhoto = obs.photo_signed_url || obs.photo_url || '';
-          if (!rawPhoto && obs.photo_path && typeof signedPhotoCache !== 'undefined' && signedPhotoCache.has(obs.photo_path)) {
-            rawPhoto = signedPhotoCache.get(obs.photo_path).url;
+          if (!rawPhoto && origPath && typeof signedPhotoCache !== 'undefined' && signedPhotoCache.has(origPath)) {
+            rawPhoto = signedPhotoCache.get(origPath).url;
           }
           const photoUrl = (state.showDocumentationPhotos ? rawPhoto : '') || '';
 
@@ -8644,11 +8828,7 @@ function renderParentPhotoFeed(observations) {
                   `)}
                 </div>
 
-                <a href="${escapeHTML(missionDrive)}" target="_blank" rel="noopener noreferrer"
-                  class="w-full py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-2xs transition flex items-center justify-center gap-1.5">
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                  <span>${state.lang === 'id' ? 'Buka Google Drive Misi Ini' : 'Open Google Drive for this Mission'}</span>
-                </a>
+                ${renderMissionDriveActionHtml(missionDriveStatus, state.lang, false)}
               </div>
             </div>
           `;
@@ -9975,15 +10155,16 @@ function renderStudentReportContent() {
       const dateFormatted = createdAt && !Number.isNaN(createdAt.getTime())
         ? createdAt.toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })
         : (obs.time || '');
-      const missionDrive = getMissionDriveUrl(obs, student);
+      const missionDriveStatus = getMissionDriveStatus(obs, student);
       return {
         id: obs.id,
-        photoPath: obs.photo_path,
+        photoPath: obs.original_photo_path || obs.photo_path,
         url: safeUrl,
         title: obs.milestone || (lang === 'id' ? 'Momen Pembelajaran' : 'Learning Moment'),
         caption: obs.anecdote || '',
         date: dateFormatted,
-        driveUrl: missionDrive,
+        driveUrl: missionDriveStatus.driveUrl,
+        driveStatus: missionDriveStatus,
         isOff: !state.showDocumentationPhotos,
       };
     })
@@ -10326,11 +10507,7 @@ function renderStudentReportContent() {
                           </p>
                         </div>
                         <div class="mt-2.5 pt-2 border-t border-slate-200">
-                          <a href="${escapeHTML(missionDrive)}" target="_blank" rel="noopener noreferrer"
-                            class="w-full py-1.5 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-2xs">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                            <span>${lang === 'id' ? 'Buka Google Drive Misi Ini' : 'Open Mission Drive'}</span>
-                          </a>
+                          ${renderMissionDriveActionHtml(item.driveStatus || { isExpired: false, driveUrl: missionDrive }, lang, false)}
                         </div>
                       </div>
                     `;
@@ -10361,14 +10538,9 @@ function renderStudentReportContent() {
                           ${escapeHTML(item.caption || '')}
                         </p>
                       </div>
-                      ${item.driveUrl ? `
+                      ${(item.driveUrl || item.driveStatus?.isExpired) ? `
                         <div class="mt-2 pt-1.5 border-t border-slate-200 flex justify-end">
-                          <a href="${escapeHTML(item.driveUrl)}" target="_blank" rel="noopener noreferrer"
-                            onclick="event.stopPropagation()"
-                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 text-[10px] font-bold border border-sky-200 transition">
-                            <svg class="w-3 h-3 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                            <span>Drive</span>
-                          </a>
+                          ${renderMissionDriveActionHtml(item.driveStatus || { isExpired: false, driveUrl: item.driveUrl }, lang, true)}
                         </div>
                       ` : ''}
                     </div>
@@ -10642,11 +10814,7 @@ function renderStudentReportContent() {
                         </p>
                       </div>
                       <div class="mt-2.5 pt-2 border-t border-sand-200">
-                        <a href="${escapeHTML(missionDrive)}" target="_blank" rel="noopener noreferrer"
-                          class="w-full py-1.5 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-2xs">
-                          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                          <span>${lang === 'id' ? 'Buka Google Drive Misi Ini' : 'Open Mission Drive'}</span>
-                        </a>
+                        ${renderMissionDriveActionHtml(item.driveStatus || { isExpired: false, driveUrl: missionDrive }, lang, false)}
                       </div>
                     </div>
                   `;
@@ -10677,14 +10845,9 @@ function renderStudentReportContent() {
                         ${escapeHTML(item.caption || '')}
                       </p>
                     </div>
-                    ${item.driveUrl ? `
+                    ${(item.driveUrl || item.driveStatus?.isExpired) ? `
                       <div class="mt-2 pt-1.5 border-t border-sand-200 flex justify-end">
-                        <a href="${escapeHTML(item.driveUrl)}" target="_blank" rel="noopener noreferrer"
-                          onclick="event.stopPropagation()"
-                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 text-[10px] font-bold border border-sky-200 transition">
-                          <svg class="w-3 h-3 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                          <span>Drive</span>
-                        </a>
+                        ${renderMissionDriveActionHtml(item.driveStatus || { isExpired: false, driveUrl: item.driveUrl }, lang, true)}
                       </div>
                     ` : ''}
                   </div>
@@ -11847,11 +12010,40 @@ async function loadScheduleFromSupabase(force = false) {
     }));
     state.databaseStatus.schedule = true;
     console.log(`[Supabase] Loaded ${state.scheduleItems.length} schedule items from DB`);
+    initScheduleRealtimeSubscription();
     return true;
   } catch (err) {
     console.warn('[Supabase] schedule load exception:', err);
     state.databaseStatus.schedule = false;
     return false;
+  }
+}
+
+let __scheduleRealtimeChannel = null;
+let __scheduleRealtimeTimer = null;
+function initScheduleRealtimeSubscription() {
+  if (__scheduleRealtimeChannel || typeof sb === 'undefined' || !sb || typeof sb.channel !== 'function') return;
+  try {
+    __scheduleRealtimeChannel = sb
+      .channel('plego-schedule-assignments-realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'schedule_assignments' },
+        () => {
+          if (__scheduleRealtimeTimer) clearTimeout(__scheduleRealtimeTimer);
+          __scheduleRealtimeTimer = setTimeout(async () => {
+            await loadScheduleFromSupabase(true);
+            if (state.currentView === 'planner' && typeof renderPlanner === 'function') {
+              renderPlanner();
+            } else if (state.currentView === 'dashboard' && typeof renderDashboard === 'function') {
+              renderDashboard();
+            }
+          }, 250);
+        }
+      )
+      .subscribe();
+  } catch (err) {
+    console.warn('[Supabase] schedule realtime subscription warning:', err);
   }
 }
 
@@ -12418,7 +12610,27 @@ async function saveObservationToSupabase(obs) {
         });
       if (uploadError) throw uploadError;
       photoUploadInProgress = false;
+      // Store original photo path separately for paid lifetime package (safe even after 14-day Drive link expires)
       payload.photo_path = uploadedPhotoPath;
+      payload.original_photo_path = uploadedPhotoPath;
+      payload.has_original_photo = true;
+
+      // Auto-upload mission photo to Google Drive via Apps Script proxy endpoint
+      const driveResult = await uploadMissionPhotoToDrive({
+        file: fileToUpload,
+        student,
+        missionName: obs.milestone || 'STEM Mission',
+        date: new Date().toISOString().slice(0, 10),
+      });
+      if (driveResult) {
+        if (driveResult.drive_file_id) payload.drive_file_id = driveResult.drive_file_id;
+        if (driveResult.drive_view_url) {
+          payload.drive_view_url = driveResult.drive_view_url;
+          payload.drive_photo_url = driveResult.drive_view_url;
+        }
+        if (driveResult.drive_uploaded_at) payload.drive_uploaded_at = driveResult.drive_uploaded_at;
+        if (driveResult.drive_expires_at) payload.drive_expires_at = driveResult.drive_expires_at;
+      }
     }
     // Relaxed tutor_id assignment: all tutors can record observations for any child
     const tutorProfile = (state.tutors || []).find(tutor =>
@@ -12434,7 +12646,23 @@ async function saveObservationToSupabase(obs) {
     if (assignedTutor) {
       payload.tutor_id = assignedTutor;
     }
-    const { data, error } = await sb.from('observations').insert([payload]).select().single();
+    let { data, error } = await sb.from('observations').insert([payload]).select().single();
+
+    // Defensive fallback if drive_upload_and_expiry.sql columns haven't been added yet
+    if (error && (error.code === '42703' || /drive_file_id|drive_view_url|drive_uploaded_at|drive_expires_at|original_photo_path|has_original_photo/i.test(String(error.message || '')))) {
+      const corePayload = {
+        student_id: payload.student_id,
+        mastery_level: payload.mastery_level,
+        milestone: payload.milestone,
+        anecdote: payload.anecdote,
+      };
+      if (payload.photo_path) corePayload.photo_path = payload.photo_path;
+      if (payload.tutor_id) corePayload.tutor_id = payload.tutor_id;
+      if (payload.drive_photo_url) corePayload.drive_photo_url = payload.drive_photo_url;
+      const fbRes = await sb.from('observations').insert([corePayload]).select().single();
+      data = fbRes.data;
+      error = fbRes.error;
+    }
 
     if (error) throw error;
     console.log('[Supabase] observation INSERT ok:', data.id);
