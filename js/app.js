@@ -882,6 +882,10 @@ async function handleParentLoginSubmit(e) {
             photo_access_paid_at,
             photo_grace_started_at,
             drive_archive_url,
+            holiday_young_authors_confirmed,
+            holiday_young_authors_confirmed_at,
+            holiday_coding_bootcamp_confirmed,
+            holiday_coding_bootcamp_confirmed_at,
             students (
               id,
               full_name,
@@ -935,7 +939,7 @@ async function handleParentLoginSubmit(e) {
     }
 
     let { data: parentRows, error } = await query;
-    if (error && error.message && error.message.includes('has_photo_access')) {
+    if (error && (error.code === '42703' || /has_photo_access|holiday_young_authors_confirmed|holiday_coding_bootcamp_confirmed/i.test(String(error.message || '')))) {
       let fbQuery = sb.from('parents').select(fallbackParentSelect);
       if (isEmail) fbQuery = fbQuery.ilike('email', rawIdentifier);
       else fbQuery = fbQuery.or(`phone_number.eq.${cleanPhone},phone_number.eq.${rawIdentifier}`);
@@ -1102,6 +1106,10 @@ async function handleParentLoginSubmit(e) {
       photo_access_paid_at: validMatches[0].photo_access_paid_at || linkedStudents[0]?.photo_access_paid_at || null,
       photo_grace_started_at: validMatches[0].photo_grace_started_at || linkedStudents[0]?.photo_grace_started_at || null,
       drive_archive_url: validMatches[0].drive_archive_url || linkedStudents[0]?.drive_archive_url || null,
+      holiday_young_authors_confirmed: Boolean(validMatches[0].holiday_young_authors_confirmed),
+      holiday_young_authors_confirmed_at: validMatches[0].holiday_young_authors_confirmed_at || null,
+      holiday_coding_bootcamp_confirmed: Boolean(validMatches[0].holiday_coding_bootcamp_confirmed),
+      holiday_coding_bootcamp_confirmed_at: validMatches[0].holiday_coding_bootcamp_confirmed_at || null,
       classInfo: state.lang === 'id' ? 'Orang Tua / Wali' : 'Parent / Guardian',
     });
   } catch (err) {
@@ -4006,54 +4014,198 @@ function renderObservations() {
   });
   filterObservationStudents(searchInput.value);
 
-  feed.innerHTML = state.databaseStatus.observations ? (feedObservations.length ? feedObservations.map(obs => {
+  // Sync Observation Feed filter/sort toolbar
+  const feedSearchEl = document.getElementById('obs-feed-search');
+  const feedClassEl = document.getElementById('obs-feed-class-filter');
+  const feedDriveEl = document.getElementById('obs-feed-drive-filter');
+  const feedSortEl = document.getElementById('obs-feed-sort');
+
+  if (feedSearchEl) {
+    feedSearchEl.placeholder = state.lang === 'id' ? 'Cari siswa, misi, atau kelas...' : 'Search student, mission, or class...';
+  }
+  if (feedClassEl) {
+    const prevClass = state.obsFeedClassFilter ?? '';
+    const classes = state.classes || [];
+    feedClassEl.innerHTML = `<option value="">${state.lang === 'id' ? 'Semua Kelas' : 'All Classes'}</option>` +
+      classes.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name || c.id)}</option>`).join('');
+    feedClassEl.value = prevClass;
+  }
+  if (feedDriveEl && feedDriveEl.options.length >= 3) {
+    feedDriveEl.options[0].textContent = state.lang === 'id' ? 'Semua Status Drive' : 'All Drive Status';
+    feedDriveEl.options[1].textContent = state.lang === 'id' ? 'Belum Ada Link Drive' : 'Missing Drive Link';
+    feedDriveEl.options[2].textContent = state.lang === 'id' ? 'Sudah Ada Link Drive' : 'Has Drive Link';
+    feedDriveEl.value = state.obsFeedDriveFilter || 'all';
+  }
+  if (feedSortEl && feedSortEl.options.length >= 3) {
+    feedSortEl.options[0].textContent = state.lang === 'id' ? 'Urutkan: Terbaru' : 'Sort: Newest';
+    feedSortEl.options[1].textContent = state.lang === 'id' ? 'Urutkan: Nama Siswa (A-Z)' : 'Sort: Student (A-Z)';
+    feedSortEl.options[2].textContent = state.lang === 'id' ? 'Urutkan: Belum Ada Drive Dulu' : 'Sort: Missing Drive First';
+    feedSortEl.value = state.obsFeedSort || 'newest';
+  }
+
+  const qFeed = String(state.obsFeedSearchQuery || '').trim().toLowerCase();
+  const classFilterId = String(state.obsFeedClassFilter || '').trim();
+  const driveFilter = state.obsFeedDriveFilter || 'all';
+  const sortMode = state.obsFeedSort || 'newest';
+
+  const getObsDriveLink = (o) => (typeof getMissionDriveUrl === 'function' ? getMissionDriveUrl(o) : (o.drive_photo_url || o.drive_view_url || ''));
+
+  const displayedFeedObservations = feedObservations
+    .filter(o => {
+      if (classFilterId && String(o.classId || '') !== classFilterId) return false;
+      const hasDrive = Boolean(getObsDriveLink(o));
+      if (driveFilter === 'missing' && hasDrive) return false;
+      if (driveFilter === 'linked' && !hasDrive) return false;
+      if (qFeed) {
+        const hay = `${o.studentName || ''} ${o.milestone || ''} ${o.className || ''}`.toLowerCase();
+        if (!hay.includes(qFeed)) return false;
+      }
+      return true;
+    })
+    .slice()
+    .sort((a, b) => {
+      if (sortMode === 'student_asc') {
+        return String(a.studentName || '').localeCompare(String(b.studentName || ''));
+      }
+      if (sortMode === 'missing_first') {
+        const aHas = getObsDriveLink(a) ? 1 : 0;
+        const bHas = getObsDriveLink(b) ? 1 : 0;
+        if (aHas !== bHas) return aHas - bHas;
+      }
+      const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return bTime - aTime;
+    });
+
+  feed.innerHTML = state.databaseStatus.observations ? (displayedFeedObservations.length ? displayedFeedObservations.map(obs => {
     const dColor = getDomainColor(obs.domain);
-    const canDelete = ['admin', 'teacher'].includes(state.currentUser?.role);
+    const canEdit = ['admin', 'teacher'].includes(state.currentUser?.role);
+    const driveLink = getObsDriveLink(obs);
+    const isEditingDrive = state.editingObsDriveId === obs.id;
     return `
           <article class="observation-feed-item" data-obs-id="${escapeHTML(obs.id)}">
             <div class="observation-feed-avatar">${escapeHTML(getInitials(obs.studentName))}</div>
             <div class="observation-feed-content">
               <div class="observation-feed-meta">
                 <span class="observation-feed-student">${escapeHTML(obs.studentName)}</span>
+                ${obs.className ? `<span class="px-2 py-0.5 rounded-full bg-sand-100 text-forest-light border border-sand-200 text-[10px] font-semibold">${escapeHTML(obs.className)}</span>` : ''}
                 <span class="observation-domain-pill ${dColor.bgLight} ${dColor.textColor}">${dColor.label}</span>
                 <span class="observation-feed-time">${escapeHTML(obs.time)}</span>
-                ${canDelete ? `
-                  <button type="button" onclick="confirmDeleteObservation('${escapeHTML(obs.id)}')"
-                    title="${state.lang === 'id' ? 'Hapus observasi ini dari database' : 'Delete this observation'}"
-                    class="ml-auto px-2 py-0.5 rounded-lg text-red-600 hover:bg-red-50 hover:text-red-700 border border-red-200/60 transition text-[11px] font-bold flex items-center gap-1 shadow-2xs">
-                    <span>🗑️</span> <span class="hidden sm:inline">${state.lang === 'id' ? 'Hapus' : 'Delete'}</span>
-                  </button>
+                ${driveLink
+                  ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200 text-[10px] font-bold">${state.lang === 'id' ? 'Drive Terisi' : 'Drive Linked'}</span>`
+                  : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200 text-[10px] font-bold">${state.lang === 'id' ? 'Belum Ada Link Drive' : 'No Drive Link'}</span>`}
+                ${canEdit ? `
+                  <div class="ml-auto flex items-center gap-1.5">
+                    <button type="button" onclick="openEditObservationModal('${escapeHTML(obs.id)}')"
+                      class="px-2.5 py-0.5 rounded-lg text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 transition text-[11px] font-bold shadow-2xs">
+                      ${state.lang === 'id' ? 'Edit / Link Drive' : 'Edit / Drive Link'}
+                    </button>
+                    <button type="button" onclick="confirmDeleteObservation('${escapeHTML(obs.id)}')"
+                      title="${state.lang === 'id' ? 'Hapus observasi ini dari database' : 'Delete this observation'}"
+                      class="px-2 py-0.5 rounded-lg text-red-600 hover:bg-red-50 hover:text-red-700 border border-red-200/60 transition text-[11px] font-bold flex items-center gap-1 shadow-2xs">
+                      <span>🗑️</span> <span class="hidden sm:inline">${state.lang === 'id' ? 'Hapus' : 'Delete'}</span>
+                    </button>
+                  </div>
                 ` : ''}
               </div>
               <p class="observation-feed-milestone font-bold text-forest">${escapeHTML(obs.milestone)}</p>
               <p class="observation-feed-note">${escapeHTML(obs.anecdote)}</p>
-              ${(obs.hasPhoto || obs.photoPath || obs.photoUrl) ? (
-                state.showDocumentationPhotos && obs.photoUrl ? `
-                  <div class="mt-2.5">
-                    <button type="button" onclick="openPhotoModal('${escapeHTML(obs.photoUrl)}', '${escapeHTML(obs.milestone)}', '${escapeHTML(obs.anecdote)}', '${escapeHTML(obs.studentName)} · ${escapeHTML(obs.time)}')"
-                      class="inline-flex items-center gap-2 p-1.5 pr-3 rounded-xl bg-sand-100 hover:bg-sand-200 border border-sand-300 transition text-xs font-semibold text-forest shadow-2xs group">
-                      <img src="${escapeHTML(obs.photoUrl)}" alt="Foto Observasi"
-                        onerror="handleObservationPhotoError(this, '${escapeHTML(obs.photoPath || '')}')"
-                        class="w-8 h-8 rounded-lg object-cover border border-sand-300 group-hover:scale-105 transition">
-                      <span>📸 ${state.lang === 'id' ? 'Lihat Foto Dokumentasi' : 'View Documentation Photo'}</span>
-                    </button>
+              ${driveLink ? `
+                <div class="mt-2.5">
+                  <a href="${escapeHTML(driveLink)}" target="_blank" rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 transition text-xs font-bold shadow-2xs">
+                    <svg class="w-3.5 h-3.5 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                    <span>${state.lang === 'id' ? 'Buka Dokumentasi Google Drive' : 'Open Google Drive Link'}</span>
+                  </a>
+                </div>
+              ` : ''}
+              ${isEditingDrive ? `
+                <div class="mt-2.5 p-2.5 rounded-xl bg-sky-50/70 border border-sky-200 space-y-2">
+                  <label for="obs-inline-drive-input-${escapeHTML(obs.id)}" class="block text-[11px] font-bold text-forest">
+                    ${state.lang === 'id' ? 'Edit Link Google Drive (File atau Folder):' : 'Edit Google Drive Link (File or Folder):'}
+                  </label>
+                  <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="url" id="obs-inline-drive-input-${escapeHTML(obs.id)}"
+                      value="${escapeHTML(driveLink)}"
+                      placeholder="https://drive.google.com/drive/folders/... atau https://drive.google.com/file/d/..."
+                      class="flex-1 text-xs px-3 py-2 rounded-xl bg-white border border-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-500 text-forest">
+                    <div class="flex items-center gap-1.5 flex-shrink-0">
+                      <button type="button" onclick="saveInlineObsDriveLink('${escapeHTML(obs.id)}')"
+                        class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition shadow-2xs">
+                        ${state.lang === 'id' ? 'Simpan Link' : 'Save Link'}
+                      </button>
+                      <button type="button" onclick="cancelInlineObsDriveEdit()"
+                        class="px-3 py-2 rounded-xl bg-white hover:bg-sand-100 text-forest-light border border-sand-300 text-xs font-bold transition">
+                        ${state.lang === 'id' ? 'Batal' : 'Cancel'}
+                      </button>
+                    </div>
                   </div>
-                ` : `
-                  <div class="mt-2.5">
-                    <span class="inline-flex items-center gap-1.5 py-1 px-2.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200/80 text-[11px] font-semibold">
-                      <span>📸</span>
-                      <span>${state.lang === 'id' ? 'Foto Dokumentasi (Nonaktif — Mode Hemat Egress: OFF)' : 'Documentation Photo (Disabled — Egress Saver: OFF)'}</span>
-                    </span>
-                  </div>
-                `
-              ) : ''}
+                </div>
+              ` : ''}
             </div>
             <span class="observation-mastery-pill">${getMasteryLabel(obs.level)}</span>
           </article>
         `;
-  }).join('') : `<p class="observation-feed-empty">${state.lang === 'id' ? 'Belum ada catatan observasi. Mulai dengan memilih anak di atas.' : 'No observations yet. Start by selecting a child above.'}</p>`)
+  }).join('') : `<p class="observation-feed-empty">${state.lang === 'id' ? 'Belum ada catatan observasi yang sesuai filter.' : 'No matching observations found.'}</p>`)
     : `<p class="observation-feed-empty is-error">${state.lang === 'id' ? 'Data observasi belum dapat dimuat dari database.' : 'Could not load observations from the database.'}</p>`;
 }
+
+function handleObsFeedFilterChange() {
+  state.obsFeedSearchQuery = document.getElementById('obs-feed-search')?.value || '';
+  state.obsFeedClassFilter = document.getElementById('obs-feed-class-filter')?.value || '';
+  state.obsFeedDriveFilter = document.getElementById('obs-feed-drive-filter')?.value || 'all';
+  state.obsFeedSort = document.getElementById('obs-feed-sort')?.value || 'newest';
+  renderObservations();
+}
+window.handleObsFeedFilterChange = handleObsFeedFilterChange;
+
+function openInlineObsDriveEdit(obsId) {
+  state.editingObsDriveId = obsId;
+  renderObservations();
+  setTimeout(() => {
+    const input = document.getElementById(`obs-inline-drive-input-${obsId}`);
+    if (input) {
+      input.focus();
+      input.select();
+    }
+  }, 30);
+}
+window.openInlineObsDriveEdit = openInlineObsDriveEdit;
+
+function cancelInlineObsDriveEdit() {
+  state.editingObsDriveId = null;
+  renderObservations();
+}
+window.cancelInlineObsDriveEdit = cancelInlineObsDriveEdit;
+
+async function saveInlineObsDriveLink(obsId) {
+  if (!['admin', 'teacher'].includes(state.currentUser?.role)) {
+    showToast(state.lang === 'id' ? 'Akses edit ditolak.' : 'Permission denied.', '⚠️');
+    return;
+  }
+  const input = document.getElementById(`obs-inline-drive-input-${obsId}`);
+  const rawUrl = (input?.value || '').trim();
+  if (rawUrl && !isValidHttpUrl(rawUrl)) {
+    showToast(state.lang === 'id'
+      ? 'Masukkan link Google Drive / URL yang valid (diawali https://).'
+      : 'Please enter a valid Google Drive URL (starting with https://).', '⚠️');
+    return;
+  }
+
+  const cleanUrl = rawUrl || null;
+  setLocalObsDriveLink(obsId, cleanUrl);
+  const dbObs = (state.databaseObservations || []).find(o => o.id === obsId);
+  if (dbObs) {
+    dbObs.drive_photo_url = cleanUrl || '';
+    dbObs.drive_view_url = cleanUrl || '';
+  }
+  state.editingObsDriveId = null;
+  applyDatabaseObservations();
+  renderObservations();
+  if (state.currentView === 'parentHub') renderParentHub();
+  showToast(state.lang === 'id' ? 'Link Google Drive berhasil disimpan di aplikasi.' : 'Google Drive link saved locally.', '✓');
+}
+window.saveInlineObsDriveLink = saveInlineObsDriveLink;
 
 function filterObservationStudents(query = '') {
   const grid = document.getElementById('students-grid');
@@ -4575,13 +4727,32 @@ function toggleShowAllObsMissions() {
 }
 window.toggleShowAllObsMissions = toggleShowAllObsMissions;
 
-function openObservationModal(studentId = state.students[0]?.id) {
+function openEditObservationModal(obsId) {
+  if (!['admin', 'teacher'].includes(state.currentUser?.role)) {
+    showToast(state.lang === 'id' ? 'Akses edit observasi ditolak.' : 'Permission denied.', '⚠️');
+    return;
+  }
+  const obs = (state.databaseObservations || []).find(o => o.id === obsId)
+    || (state.observationsLog || []).find(o => o.id === obsId);
+  if (!obs) {
+    showToast(state.lang === 'id' ? 'Data observasi tidak ditemukan.' : 'Observation not found.', '⚠️');
+    return;
+  }
+  const studentId = obs.student_id || obs.studentId;
+  openObservationModal(studentId, { editObs: obs });
+}
+window.openEditObservationModal = openEditObservationModal;
+
+function openObservationModal(studentId = state.students[0]?.id, options = {}) {
   if (!['admin', 'teacher'].includes(state.currentUser?.role)) {
     showToast(state.lang === 'id'
       ? 'Akses mencatat observasi ditolak.'
       : 'You cannot record observations.', '⚠️');
     return;
   }
+
+  const editObs = options?.editObs || null;
+  window.__editingObsId = editObs ? editObs.id : null;
 
   const roster = state.currentUser?.role === 'parent' ? state.students : state.allStudents;
   const student = roster.find(s => s.id === studentId) || roster[0];
@@ -4611,7 +4782,7 @@ function openObservationModal(studentId = state.students[0]?.id) {
 
   const pendingMissions = allRelevantMissions.filter(m => !m._isCompleted);
   const completedMissions = allRelevantMissions.filter(m => m._isCompleted);
-  const activeMissions = state.showAllObsMissions ? allRelevantMissions : pendingMissions;
+  const activeMissions = (editObs || state.showAllObsMissions) ? allRelevantMissions : pendingMissions;
 
   const schoolBadgeEl = document.getElementById('obs-school-badge');
   if (schoolBadgeEl) {
@@ -4642,8 +4813,9 @@ function openObservationModal(studentId = state.students[0]?.id) {
     }
   }
 
-  document.getElementById('obs-modal-student-name').textContent =
-    `${state.lang === 'id' ? 'Observasi' : 'Observation'}: ${student.name}`;
+  document.getElementById('obs-modal-student-name').textContent = editObs
+    ? `${state.lang === 'id' ? 'Edit Observasi' : 'Edit Observation'}: ${student.name}`
+    : `${state.lang === 'id' ? 'Observasi' : 'Observation'}: ${student.name}`;
   document.getElementById('obs-modal-avatar-initials').textContent = getInitials(student.name);
   document.getElementById('obs-anecdote-input').value = '';
   removeObsPhoto();
@@ -4654,15 +4826,61 @@ function openObservationModal(studentId = state.students[0]?.id) {
 
   prepareBulkObservationItems(student, activeMissions, studentObsList);
   renderBulkObservationList();
-  switchObsInputMode(currentObsInputMode || 'single');
 
-  if (allRelevantMissions.length === 0) {
+  const btnTextEl = document.getElementById('save-obs-btn-text');
+  if (editObs) {
+    switchObsInputMode('single');
+    const milestoneSelect = document.getElementById('obs-milestone-select');
+    if (milestoneSelect && editObs.milestone) {
+      const hasOption = Array.from(milestoneSelect.options).some(opt => opt.value === editObs.milestone);
+      if (!hasOption) {
+        const opt = document.createElement('option');
+        opt.value = editObs.milestone;
+        opt.textContent = editObs.milestone;
+        milestoneSelect.appendChild(opt);
+      }
+      milestoneSelect.value = editObs.milestone;
+    }
+
+    const anec = String(editObs.anecdote || '');
+    const attStatus = anec.includes('[Sakit]') ? 'sick'
+      : anec.includes('[Izin]') ? 'excused'
+        : anec.includes('[Tidak Hadir]') ? 'absent'
+          : 'present';
+    setObsAttendanceStatus(attStatus);
+    const anecdoteEl = document.getElementById('obs-anecdote-input');
+    if (anecdoteEl) anecdoteEl.value = anec;
+
+    const driveInputEl = document.getElementById('obs-drive-url-input');
+    if (driveInputEl) {
+      driveInputEl.value = (typeof getMissionDriveUrl === 'function' ? getMissionDriveUrl(editObs) : (editObs.drive_photo_url || editObs.drive_view_url || '')) || '';
+    }
+    if (btnTextEl) {
+      btnTextEl.textContent = state.lang === 'id' ? 'Perbarui Observasi & Link Drive' : 'Update Observation & Drive Link';
+    }
+  } else {
+    switchObsInputMode(currentObsInputMode || 'single');
+    if (btnTextEl) {
+      btnTextEl.textContent = state.lang === 'id' ? 'Simpan Observasi (Catat)' : 'Save Observation';
+    }
+  }
+
+  if (!editObs && allRelevantMissions.length === 0) {
     showToast(state.lang === 'id'
       ? 'Belum ada misi yang dijadwalkan di Perencana Pembelajaran untuk sekolah/kelas ini.'
       : 'No missions scheduled in Lesson Planner for this school/class.', '⚠️');
   }
 
   openModal('modal-observation');
+  if (editObs) {
+    setTimeout(() => {
+      const driveInputEl = document.getElementById('obs-drive-url-input');
+      if (driveInputEl) {
+        driveInputEl.focus();
+        driveInputEl.select();
+      }
+    }, 60);
+  }
 }
 
 function setObsAttendanceStatus(status = 'present') {
@@ -4742,29 +4960,25 @@ function selectObsLevel(level) {
 // -------------------------------------------------------------
 // HEIC / HEIF & PHOTO DRAG-AND-DROP HELPERS
 // -------------------------------------------------------------
+function isValidHttpUrl(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return true;
+  try {
+    const parsed = new URL(val);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 function removeObsPhoto(event) {
   if (event) {
     event.preventDefault();
     event.stopPropagation();
   }
-  const photoInput = document.getElementById('obs-photo-file');
-  if (photoInput) photoInput.value = '';
+  const driveInput = document.getElementById('obs-drive-url-input');
+  if (driveInput) driveInput.value = '';
   window.__currentObsPhotoFile = null;
-
-  const emptyState = document.getElementById('obs-photo-empty-state');
-  const previewState = document.getElementById('obs-photo-preview-state');
-  const previewImg = document.getElementById('obs-photo-preview-img');
-  const dropzone = document.getElementById('obs-photo-dropzone');
-
-  if (emptyState) emptyState.classList.remove('hidden');
-  if (previewState) previewState.classList.add('hidden');
-  if (previewImg) {
-    previewImg.src = '';
-    previewImg.classList.add('hidden');
-  }
-  if (dropzone) {
-    dropzone.classList.remove('border-forest', 'bg-sage-50/70', 'ring-2', 'ring-forest/30');
-  }
 }
 
 function handleObsPhotoSelect(file) {
@@ -4924,18 +5138,11 @@ async function saveObservation() {
     return;
   }
 
-  const photoInput = document.getElementById('obs-photo-file');
-  const rawPhotoFile = window.__currentObsPhotoFile || photoInput?.files?.[0] || null;
-
-  const allowedPhotoTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
-  const photoName = (rawPhotoFile?.name || '').toLowerCase();
-  const isHeicOrHeifExt = photoName.endsWith('.heic') || photoName.endsWith('.heif');
-  const isAllowedPhotoType = rawPhotoFile && (allowedPhotoTypes.includes(rawPhotoFile.type) || isHeicOrHeifExt);
-
-  if (rawPhotoFile && (!isAllowedPhotoType || rawPhotoFile.size > 8 * 1024 * 1024)) {
+  const driveUrlRaw = (document.getElementById('obs-drive-url-input')?.value || '').trim();
+  if (driveUrlRaw && !isValidHttpUrl(driveUrlRaw)) {
     showToast(state.lang === 'id'
-      ? 'Pilih foto JPG, PNG, WebP, atau HEIC dengan ukuran maksimal 8 MB.'
-      : 'Choose a JPG, PNG, WebP, or HEIC photo no larger than 8 MB.', '⚠️');
+      ? 'Masukkan link Google Drive / URL yang valid (diawali https://).'
+      : 'Please enter a valid Google Drive URL (starting with https://).', '⚠️');
     return;
   }
 
@@ -4948,15 +5155,8 @@ async function saveObservation() {
   if (btnText) btnText.textContent = state.lang === 'id' ? 'Menyimpan...' : 'Saving...';
 
   try {
-    let finalPhotoFile = rawPhotoFile;
     const isAbsent = state.obsAttendance && state.obsAttendance !== 'present';
-    if (isAbsent) {
-      finalPhotoFile = null;
-    } else if (rawPhotoFile && isHeicOrHeifExt) {
-      if (btnText) btnText.textContent = state.lang === 'id' ? 'Mengonversi foto HEIC...' : 'Converting HEIC...';
-      finalPhotoFile = await ensureJpegCompatiblePhoto(rawPhotoFile);
-      if (btnText) btnText.textContent = state.lang === 'id' ? 'Menyimpan...' : 'Saving...';
-    }
+    const finalDriveUrl = isAbsent ? null : (driveUrlRaw || null);
 
     let finalAnecdote = anecdote;
     if (isAbsent) {
@@ -4978,31 +5178,36 @@ async function saveObservation() {
       scheduleId: matchedMission?._scheduleId || null,
       time: state.lang === 'id' ? 'Baru saja' : 'Just now',
       anecdote: finalAnecdote,
-      photoFile: finalPhotoFile,
+      drivePhotoUrl: finalDriveUrl,
     };
 
-    if (student._fromDB) {
-      let saved = await saveObservationToSupabase(observation);
-
-      // If upload failed with photo, fallback to saving without photo so observation is never lost
-      if (!saved && finalPhotoFile) {
-        console.warn('[saveObservation] Save with photo failed, attempting save without photo...');
-        saved = await saveObservationToSupabase({ ...observation, photoFile: null });
-        if (saved) {
-          showToast(state.lang === 'id' ? 'Observasi tersimpan (tanpa foto karena kendala upload).' : 'Observation saved without photo.', '⚠️');
-        }
+    const editingId = window.__editingObsId || null;
+    if (editingId) {
+      setLocalObsDriveLink(editingId, finalDriveUrl);
+      const idxInDb = (state.databaseObservations || []).findIndex(o => o.id === editingId);
+      if (idxInDb !== -1) {
+        state.databaseObservations[idxInDb] = {
+          ...state.databaseObservations[idxInDb],
+          drive_photo_url: finalDriveUrl || '',
+          drive_view_url: finalDriveUrl || '',
+        };
       }
+      window.__editingObsId = null;
+      applyDatabaseObservations();
+      showToast(
+        state.lang === 'id'
+          ? 'Link Google Drive berhasil disimpan di aplikasi.'
+          : 'Google Drive link saved locally in the app.',
+        '✅'
+      );
+    } else if (student._fromDB) {
+      const saved = await saveObservationToSupabase(observation);
 
       if (!saved) {
         showToast(state.lang === 'id' ? 'Gagal menyimpan observasi ke database.' : 'Failed to save observation.', '❌');
         return;
       }
 
-      try {
-        await signObservationPhotos([saved]);
-      } catch (error) {
-        console.warn('[Supabase] saved observation photo preview could not be generated:', error);
-      }
       state.databaseObservations.unshift(saved);
       if (state.databaseObservationCount !== null) state.databaseObservationCount += 1;
       if (state.databaseRecentObservationCount !== null &&
@@ -5134,8 +5339,7 @@ function prepareBulkObservationItems(student, relevantMissions, studentObsList) 
       desc: (typeof bText === 'function' ? (bText(m, 'elo') || bText(m, 'description')) : '') || m.elo || m.description_id || '',
       attendance: defaultAttendance,
       anecdote: existingObs?.anecdote || '',
-      photoFile: null,
-      existingPhotoUrl: existingObs?.photo_signed_url || null,
+      driveUrl: existingObs?.drive_photo_url || existingObs?.drive_view_url || '',
       existingId: existingObs?.id || null,
       isScheduled: Boolean(m._isScheduled),
       scheduledDate: m._scheduledDate || '',
@@ -5144,108 +5348,9 @@ function prepareBulkObservationItems(student, relevantMissions, studentObsList) 
   });
 }
 
-function renderBulkPhotoSlotContent(item, idx) {
-  if (item.attendance && item.attendance !== 'present') {
-    const attLabel = item.attendance === 'sick' ? 'Sakit' : item.attendance === 'excused' ? 'Izin' : 'Tidak Hadir';
-    return `
-      <div class="flex items-center justify-center gap-2 py-2 pointer-events-none text-forest-light bg-sand-100/60 rounded-xl">
-        <span class="text-base">⏸️</span>
-        <span class="text-xs font-semibold text-amber-900/90">Foto tidak diperlukan (Siswa: ${attLabel})</span>
-      </div>
-    `;
-  }
-
-  if (item.photoFile) {
-    const isHeic = item.photoFile.type === 'image/heic' || item.photoFile.type === 'image/heif' ||
-      (item.photoFile.name || '').toLowerCase().endsWith('.heic') ||
-      (item.photoFile.name || '').toLowerCase().endsWith('.heif');
-    let previewSrc = '';
-    if (!isHeic) {
-      try { previewSrc = URL.createObjectURL(item.photoFile); } catch (e) { }
-    }
-    const sizeMb = (item.photoFile.size / (1024 * 1024)).toFixed(2);
-    return `
-      <div class="flex items-center justify-between gap-2 p-1.5 bg-sand-50 rounded-xl border border-sand-300">
-        <div class="flex items-center gap-2 overflow-hidden">
-          <div class="w-10 h-10 rounded-lg bg-sand-200 border border-sand-300 overflow-hidden flex-shrink-0 flex items-center justify-center">
-            ${previewSrc ? `<img src="${previewSrc}" alt="Preview" class="w-full h-full object-cover">` : `<span class="text-base">📸</span>`}
-          </div>
-          <div class="text-left overflow-hidden">
-            <p class="font-bold text-forest text-[11px] truncate max-w-[140px] sm:max-w-xs">${escapeHTML(item.photoFile.name)}</p>
-            <p class="text-[10px] text-forest-light">${sizeMb} MB ${isHeic ? '· Format HEIC' : ''}</p>
-          </div>
-        </div>
-        <button type="button" onclick="removeBulkPhoto(${idx}, event)"
-          class="relative z-20 px-2 py-0.5 text-[10px] font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg transition">
-          Hapus
-        </button>
-      </div>
-    `;
-  } else if (item.existingPhotoUrl) {
-    if (state.showDocumentationPhotos) {
-      return `
-        <div class="flex items-center justify-between gap-2 p-1.5 bg-emerald-50/70 rounded-xl border border-emerald-300">
-          <div class="flex items-center gap-2 overflow-hidden">
-            <img src="${escapeHTML(item.existingPhotoUrl)}" alt="Foto Tersimpan" class="w-10 h-10 rounded-lg object-cover border border-emerald-300 flex-shrink-0">
-            <div class="text-left overflow-hidden">
-              <p class="font-bold text-emerald-950 text-[11px]">Foto Tersimpan di Database</p>
-              <p class="text-[10px] text-emerald-700">Klik / drag untuk mengganti foto</p>
-            </div>
-          </div>
-          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-200/80 text-emerald-900">Aktif</span>
-        </div>
-      `;
-    } else {
-      return `
-        <div class="flex items-center justify-between gap-2 p-1.5 bg-amber-50/80 rounded-xl border border-amber-300">
-          <div class="flex items-center gap-2 overflow-hidden">
-            <span class="text-xl">📷</span>
-            <div class="text-left overflow-hidden">
-              <p class="font-bold text-amber-950 text-[11px]">Foto Tersimpan (Mode Hemat Egress: OFF)</p>
-              <p class="text-[10px] text-amber-700">Klik / drag untuk mengganti foto</p>
-            </div>
-          </div>
-          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900">Tersimpan</span>
-        </div>
-      `;
-    }
-  } else {
-    return `
-      <div class="flex items-center justify-center gap-2 py-1.5 pointer-events-none">
-        <span class="text-base">📷</span>
-        <span class="font-bold text-forest text-xs">Pilih atau Drag Foto Misi ${idx + 1} di Sini (Opsional)</span>
-        <span class="text-[10px] text-forest-light hidden sm:inline">(JPG/PNG/HEIC maks 8MB)</span>
-      </div>
-    `;
-  }
-}
-
-function handleBulkFileInputChange(idx, event) {
-  const file = event.target.files?.[0];
-  if (file) handleBulkPhotoSelect(idx, file);
-}
-
-function handleBulkPhotoSelect(idx, file) {
-  if (!file || !window.__bulkObsItems?.[idx]) return;
-  window.__bulkObsItems[idx].photoFile = file;
-  const contentEl = document.getElementById(`obs-bulk-photo-content-${idx}`);
-  if (contentEl) {
-    contentEl.innerHTML = renderBulkPhotoSlotContent(window.__bulkObsItems[idx], idx);
-  }
-}
-
-function removeBulkPhoto(idx, event) {
-  if (event) {
-    event.preventDefault();
-    event.stopPropagation();
-  }
-  if (!window.__bulkObsItems?.[idx]) return;
-  window.__bulkObsItems[idx].photoFile = null;
-  const inputEl = document.getElementById(`obs-bulk-file-${idx}`);
-  if (inputEl) inputEl.value = '';
-  const contentEl = document.getElementById(`obs-bulk-photo-content-${idx}`);
-  if (contentEl) {
-    contentEl.innerHTML = renderBulkPhotoSlotContent(window.__bulkObsItems[idx], idx);
+function handleBulkDriveUrlChange(idx, value) {
+  if (window.__bulkObsItems?.[idx]) {
+    window.__bulkObsItems[idx].driveUrl = String(value || '').trim();
   }
 }
 
@@ -5255,48 +5360,8 @@ function handleBulkAnecdoteChange(idx, value) {
   }
 }
 
-function initBulkPhotoDropzone(idx) {
-  const dropzone = document.getElementById(`obs-bulk-dropzone-${idx}`);
-  const fileInput = document.getElementById(`obs-bulk-file-${idx}`);
-  if (!dropzone || !fileInput) return;
-
-  ['dragenter', 'dragover'].forEach(eventName => {
-    dropzone.addEventListener(eventName, (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      dropzone.classList.add('border-forest', 'bg-sage-50/70', 'ring-2', 'ring-forest/30');
-    }, false);
-  });
-
-  ['dragleave', 'dragend'].forEach(eventName => {
-    dropzone.addEventListener(eventName, (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      dropzone.classList.remove('border-forest', 'bg-sage-50/70', 'ring-2', 'ring-forest/30');
-    }, false);
-  });
-
-  dropzone.addEventListener('drop', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    dropzone.classList.remove('border-forest', 'bg-sage-50/70', 'ring-2', 'ring-forest/30');
-    const dt = e.dataTransfer;
-    const file = dt?.files?.[0];
-    if (file) {
-      try {
-        const dataTransfer = new DataTransfer();
-        dataTransfer.items.add(file);
-        fileInput.files = dataTransfer.files;
-      } catch (err) { }
-      handleBulkPhotoSelect(idx, file);
-    }
-  }, false);
-}
-
 function initBulkPhotoDropzones() {
-  (window.__bulkObsItems || []).forEach((_, idx) => {
-    initBulkPhotoDropzone(idx);
-  });
+  // No-op: photo file dropzones replaced by direct Google Drive URL inputs.
 }
 
 function setBulkItemLevel(idx, level) {
@@ -5509,18 +5574,15 @@ function renderBulkObservationList() {
         </div>
       </div>
 
-      <!-- Foto Berpasangan untuk Misi Ini -->
+      <!-- Link Google Drive Dokumentasi untuk Misi Ini -->
       <div class="${isAbsent ? 'opacity-50 pointer-events-none' : ''}">
-        <label class="block font-bold text-forest text-[11px] mb-1">📷 Foto Dokumentasi Misi ${idx + 1}:</label>
-        <div id="obs-bulk-dropzone-${idx}" class="relative p-3 rounded-xl bg-white border-2 border-dashed border-sand-300 hover:border-sage transition text-center cursor-pointer group">
-          <input type="file" id="obs-bulk-file-${idx}" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
-            onchange="handleBulkFileInputChange(${idx}, event)"
-            ${isAbsent ? 'disabled' : ''}
-            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-          <div id="obs-bulk-photo-content-${idx}">
-            ${renderBulkPhotoSlotContent(item, idx)}
-          </div>
-        </div>
+        <label for="obs-bulk-drive-url-${idx}" class="block font-bold text-forest text-[11px] mb-1">Link Google Drive Misi ${idx + 1} (Opsional):</label>
+        <input type="url" id="obs-bulk-drive-url-${idx}"
+          value="${escapeHTML(item.driveUrl || '')}"
+          oninput="handleBulkDriveUrlChange(${idx}, this.value)"
+          ${isAbsent ? 'disabled' : ''}
+          placeholder="https://drive.google.com/drive/folders/... atau https://drive.google.com/file/d/..."
+          class="w-full text-xs p-2.5 rounded-xl bg-white border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-forest">
       </div>
 
       <!-- Catatan Anekdot untuk Misi Ini -->
@@ -5566,6 +5628,14 @@ async function saveBulkObservations() {
     return;
   }
 
+  const invalidItem = items.find(it => !(it.attendance && it.attendance !== 'present') && it.driveUrl && !isValidHttpUrl(it.driveUrl));
+  if (invalidItem) {
+    showToast(state.lang === 'id'
+      ? `Link Google Drive tidak valid pada misi "${invalidItem.title}".`
+      : `Invalid Google Drive URL on mission "${invalidItem.title}".`, '⚠️');
+    return;
+  }
+
   const saveBtn = document.getElementById('btn-save-obs');
   const spinner = document.getElementById('save-obs-spinner');
   const btnText = document.getElementById('save-obs-btn-text');
@@ -5587,16 +5657,7 @@ async function saveBulkObservations() {
       }
 
       const isAbsent = item.attendance && item.attendance !== 'present';
-      let finalPhotoFile = isAbsent ? null : item.photoFile;
-
-      if (finalPhotoFile) {
-        const photoName = (finalPhotoFile.name || '').toLowerCase();
-        const isHeic = finalPhotoFile.type === 'image/heic' || finalPhotoFile.type === 'image/heif' || photoName.endsWith('.heic') || photoName.endsWith('.heif');
-        if (isHeic) {
-          if (btnText) btnText.textContent = `Konversi foto HEIC Misi ${i + 1}...`;
-          finalPhotoFile = await ensureJpegCompatiblePhoto(finalPhotoFile);
-        }
-      }
+      const cleanDriveUrl = isAbsent ? null : (String(item.driveUrl || '').trim() || null);
 
       const defaultAnecdote = state.lang === 'id'
         ? `Anak mengikuti aktivitas ${item.title} dengan fokus tenang.`
@@ -5612,21 +5673,6 @@ async function saveBulkObservations() {
 
       // If already exists in Supabase
       if (item.existingId) {
-        let uploadedPhotoPath = null;
-        if (finalPhotoFile) {
-          const extensionByType = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
-          let extension = extensionByType[finalPhotoFile.type] || 'jpg';
-          uploadedPhotoPath = `${student.id}/${state.currentUser?.id || 'tutor'}/${crypto.randomUUID()}.${extension}`;
-          const uploadContentType = extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : 'image/jpeg';
-          const { error: uploadError } = await sb.storage
-            .from('student-observation-photos')
-            .upload(uploadedPhotoPath, finalPhotoFile, { contentType: uploadContentType, upsert: false });
-          if (uploadError) {
-            console.warn('[Bulk] Photo upload failed:', uploadError);
-            uploadedPhotoPath = null;
-          }
-        }
-
         const resolvedScheduleId = (item.scheduleId && String(item.scheduleId).trim()) ? String(item.scheduleId).trim() : null;
         const resolvedTutorId = await resolveTutorIdFromSchedule(resolvedScheduleId);
 
@@ -5634,27 +5680,9 @@ async function saveBulkObservations() {
           anecdote: anecdote,
           schedule_id: resolvedScheduleId,
           tutor_id: resolvedTutorId,
+          drive_photo_url: cleanDriveUrl,
+          drive_view_url: cleanDriveUrl,
         };
-        if (uploadedPhotoPath) {
-          updatePayload.photo_path = uploadedPhotoPath;
-          updatePayload.original_photo_path = uploadedPhotoPath;
-          updatePayload.has_original_photo = true;
-          const driveResult = await uploadMissionPhotoToDrive({
-            file: finalPhotoFile,
-            student,
-            missionName: item.title || 'STEM Mission',
-            date: new Date().toISOString().slice(0, 10),
-          });
-          if (driveResult) {
-            if (driveResult.drive_file_id) updatePayload.drive_file_id = driveResult.drive_file_id;
-            if (driveResult.drive_view_url) {
-              updatePayload.drive_view_url = driveResult.drive_view_url;
-              updatePayload.drive_photo_url = driveResult.drive_view_url;
-            }
-            if (driveResult.drive_uploaded_at) updatePayload.drive_uploaded_at = driveResult.drive_uploaded_at;
-            if (driveResult.drive_expires_at) updatePayload.drive_expires_at = driveResult.drive_expires_at;
-          }
-        }
 
         let { data: updatedData, error: updateError } = await sb
           .from('observations')
@@ -5664,9 +5692,10 @@ async function saveBulkObservations() {
           .single();
 
         if (updateError && (updateError.code === '42703' || /drive_file_id|drive_view_url|drive_uploaded_at|drive_expires_at|original_photo_path|has_original_photo/i.test(String(updateError.message || '')))) {
-          const coreUpdate = { anecdote: anecdote };
-          if (uploadedPhotoPath) coreUpdate.photo_path = uploadedPhotoPath;
-          if (updatePayload.drive_photo_url) coreUpdate.drive_photo_url = updatePayload.drive_photo_url;
+          const coreUpdate = {
+            anecdote: anecdote,
+            drive_photo_url: cleanDriveUrl,
+          };
           const fbUpd = await sb.from('observations').update(coreUpdate).eq('id', item.existingId).select().single();
           updatedData = fbUpd.data;
           updateError = fbUpd.error;
@@ -5681,9 +5710,6 @@ async function saveBulkObservations() {
           const idxInState = state.databaseObservations.findIndex(o => o.id === item.existingId);
           if (idxInState !== -1) {
             state.databaseObservations[idxInState] = { ...state.databaseObservations[idxInState], ...updatedData };
-            if (uploadedPhotoPath) {
-              await signObservationPhotos([state.databaseObservations[idxInState]]);
-            }
           }
         }
       } else {
@@ -5697,7 +5723,7 @@ async function saveBulkObservations() {
           scheduleId: item.scheduleId || null,
           time: state.lang === 'id' ? 'Baru saja' : 'Just now',
           anecdote: anecdote,
-          photoFile: finalPhotoFile
+          drivePhotoUrl: cleanDriveUrl
         };
         const saved = await saveObservationToSupabase(obsPayload);
         if (saved && saved.id) {
@@ -7007,6 +7033,10 @@ async function loadParentsFromSupabase(force = false) {
         photo_access_paid_at,
         photo_grace_started_at,
         drive_archive_url,
+        holiday_young_authors_confirmed,
+        holiday_young_authors_confirmed_at,
+        holiday_coding_bootcamp_confirmed,
+        holiday_coding_bootcamp_confirmed_at,
         students (
           id,
           full_name,
@@ -7028,7 +7058,7 @@ async function loadParentsFromSupabase(force = false) {
       `)
       .order('parent_name');
 
-    if (error && (error.code === '42703' || String(error.message || '').includes('has_photo_access') || String(error.message || '').includes('email'))) {
+    if (error && (error.code === '42703' || /has_photo_access|email|holiday_young_authors_confirmed|holiday_coding_bootcamp_confirmed/i.test(String(error.message || '')))) {
       const fallback = await sb
         .from('parents')
         .select(`
@@ -7151,20 +7181,335 @@ async function toggleParentChildPhotoAccess(parentId, studentId, targetStatus) {
 }
 window.toggleParentChildPhotoAccess = toggleParentChildPhotoAccess;
 
+const HOLIDAY_PROGRAMS = [
+  {
+    key: 'young_authors',
+    dbCol: 'holiday_young_authors_confirmed',
+    dbAtCol: 'holiday_young_authors_confirmed_at',
+    title_id: 'Plego Young Authors (WhatsApp Bootcamp)',
+    title_en: 'Plego Young Authors (WhatsApp Bootcamp)',
+    price_id: 'Rp99.900',
+    price_en: 'Rp99,900',
+    short_id: 'Anak menulis dan menerbitkan satu buku sendiri dari idenya sendiri melalui pendampingan santai via WhatsApp.',
+    short_en: 'Your child writes and publishes their own book from their own ideas through gentle WhatsApp mentoring.',
+    benefits_id: [
+      'Mengubah imajinasi dan ide anak menjadi cerita terstruktur.',
+      'Pendampingan langkah demi langkah melalui grup WhatsApp.',
+      'Anak menerbitkan satu buku karya sendiri sebagai kenang-kenangan belajar.'
+    ],
+    benefits_en: [
+      'Turns your child’s imagination and ideas into a structured story.',
+      'Step-by-step mentoring through a friendly WhatsApp bootcamp.',
+      'Your child publishes their own book as a meaningful keepsake.'
+    ],
+    lynkUrl: ''
+  },
+  {
+    key: 'coding_bootcamp',
+    dbCol: 'holiday_coding_bootcamp_confirmed',
+    dbAtCol: 'holiday_coding_bootcamp_confirmed_at',
+    title_id: 'Plego Bootcamp Coding',
+    title_en: 'Plego Bootcamp Coding',
+    price_id: 'Rp99.900 / pertemuan',
+    price_en: 'Rp99,900 / session',
+    short_id: 'Bootcamp coding untuk anak selama liburan untuk melatih logika, kreativitas, dan pemecahan masalah.',
+    short_en: 'A holiday coding bootcamp for kids to build logic, creativity, and problem-solving skills.',
+    benefits_id: [
+      'Belajar konsep pemrograman dan logika secara interaktif dan menyenangkan.',
+      'Jadwal fleksibel per pertemuan selama masa liburan.',
+      'Membangun proyek mini yang mendorong rasa percaya diri anak.'
+    ],
+    benefits_en: [
+      'Interactive and engaging coding & logic fundamentals for kids.',
+      'Flexible per-session schedule during the school holiday.',
+      'Builds mini projects that encourage curiosity and confidence.'
+    ],
+    lynkUrl: ''
+  }
+];
+
+function getParentHolidayProgramStatus(parentOrUser) {
+  const targetId = parentOrUser?.id || state.currentUser?.id || '';
+  let local = {};
+  if (targetId) {
+    try {
+      const raw = localStorage.getItem(`plego_holiday_programs_${targetId}`);
+      if (raw) local = JSON.parse(raw) || {};
+    } catch { }
+  }
+  const fromList = targetId ? (state.parents || []).find(p => p.id === targetId) : null;
+  const src = fromList || parentOrUser || {};
+  return {
+    young_authors: Boolean(src.holiday_young_authors_confirmed ?? local.young_authors),
+    coding_bootcamp: Boolean(src.holiday_coding_bootcamp_confirmed ?? local.coding_bootcamp),
+  };
+}
+
+function openHolidayProgramModal(programKey) {
+  const prog = HOLIDAY_PROGRAMS.find(p => p.key === programKey);
+  if (!prog) return;
+  const isId = state.lang !== 'en';
+  const parentObj = state.currentUser?.role === 'parent'
+    ? state.currentUser
+    : (state.parents || []).find(p => p.student_id === state.previewStudentId || p.students?.id === state.previewStudentId);
+  const statusMap = getParentHolidayProgramStatus(parentObj);
+  const isConfirmed = Boolean(statusMap[prog.key]);
+
+  const badgeEl = document.getElementById('holiday-modal-badge');
+  const titleEl = document.getElementById('holiday-modal-title');
+  const priceEl = document.getElementById('holiday-modal-price');
+  const confirmedBanner = document.getElementById('holiday-modal-confirmed-banner');
+  const descEl = document.getElementById('holiday-modal-desc');
+  const benefitsTitleEl = document.getElementById('holiday-modal-benefits-title');
+  const benefitsEl = document.getElementById('holiday-modal-benefits');
+  const lynkTitleEl = document.getElementById('holiday-modal-lynk-title');
+  const lynkDescEl = document.getElementById('holiday-modal-lynk-desc');
+  const closeBtn = document.getElementById('holiday-modal-close-btn');
+  const ctaLink = document.getElementById('holiday-modal-cta-link');
+  const ctaPending = document.getElementById('holiday-modal-cta-pending');
+
+  if (badgeEl) badgeEl.textContent = isId ? 'Program Liburan Plego' : 'Plego Holiday Program';
+  if (titleEl) titleEl.textContent = isId ? prog.title_id : prog.title_en;
+  if (priceEl) priceEl.textContent = isId ? prog.price_id : prog.price_en;
+  if (descEl) descEl.textContent = isId ? prog.short_id : prog.short_en;
+  if (benefitsTitleEl) benefitsTitleEl.textContent = isId ? 'Manfaat Program' : 'Program Benefits';
+  if (benefitsEl) {
+    const items = isId ? prog.benefits_id : prog.benefits_en;
+    benefitsEl.innerHTML = items.map(txt =>
+      `<li class="flex items-start gap-2"><span class="text-sage font-bold mt-0.5">•</span><span>${escapeHTML(txt)}</span></li>`
+    ).join('');
+  }
+  if (confirmedBanner) {
+    if (isConfirmed) {
+      confirmedBanner.classList.remove('hidden');
+      confirmedBanner.innerHTML = isId
+        ? '<strong>Terdaftar &amp; Sudah Dikonfirmasi:</strong> Akun Anda sudah aktif pada program ini. Tim Plego akan menghubungi Anda untuk jadwal dan panduan pelaksanaan.'
+        : '<strong>Registered &amp; Confirmed:</strong> Your account is active for this program. The Plego team will share the schedule and onboarding details.';
+    } else {
+      confirmedBanner.classList.add('hidden');
+    }
+  }
+  if (lynkTitleEl) lynkTitleEl.textContent = isId ? 'Alur Pendaftaran via Lynk' : 'Registration via Lynk';
+  if (lynkDescEl) {
+    lynkDescEl.textContent = prog.lynkUrl
+      ? (isId ? 'Silakan lanjutkan pendaftaran melalui tautan Lynk berikut. Setelah pembayaran diverifikasi admin, status program di portal akan aktif otomatis.' : 'Please continue registration via the Lynk page below. Once verified by admin, your program status in the portal will become active.')
+      : (isId ? 'Pendaftaran dilakukan melalui halaman resmi Lynk Plego. Tautan pendaftaran Lynk sedang disiapkan dan akan menyusul dibagikan.' : 'Registration is handled through Plego’s official Lynk page. The Lynk registration link is being finalized and will follow shortly.');
+  }
+  if (closeBtn) closeBtn.textContent = isId ? 'Tutup' : 'Close';
+  if (ctaLink && ctaPending) {
+    if (prog.lynkUrl) {
+      ctaLink.href = prog.lynkUrl;
+      ctaLink.textContent = isId ? 'Lanjutkan Daftar via Lynk' : 'Continue to Lynk';
+      ctaLink.classList.remove('hidden');
+      ctaPending.classList.add('hidden');
+    } else {
+      ctaLink.classList.add('hidden');
+      ctaPending.classList.remove('hidden');
+      ctaPending.textContent = isConfirmed
+        ? (isId ? 'Tutup Rincian' : 'Close Details')
+        : (isId ? 'Mengerti, Lanjutkan' : 'Got It, Continue');
+    }
+  }
+  openModal('modal-holiday-program');
+}
+window.openHolidayProgramModal = openHolidayProgramModal;
+
+function renderHolidayProgramsSectionHtml() {
+  const isId = state.lang !== 'en';
+  const parentObj = state.currentUser?.role === 'parent'
+    ? state.currentUser
+    : (state.parents || []).find(p => p.student_id === state.previewStudentId || p.students?.id === state.previewStudentId);
+  const statusMap = getParentHolidayProgramStatus(parentObj);
+
+  return `
+    <div class="rounded-3xl border-2 border-emerald-200/75 bg-gradient-to-br from-[#FFFBF5] via-[#F7FBF8] to-[#F2F7FF] p-5 sm:p-6 text-forest shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4 pb-3.5 border-b border-emerald-200/60">
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-gradient-to-r from-amber-100 via-emerald-100 to-sky-100 text-forest border border-emerald-300/70 shadow-2xs mb-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>${isId ? 'Program Liburan Pilihan' : 'Holiday Learning Options'}</span>
+          </span>
+          <h2 class="font-heading font-extrabold text-forest text-base sm:text-lg tracking-tight">
+            ${isId ? 'Plego Holiday Programs' : 'Plego Holiday Programs'}
+          </h2>
+          <p class="text-xs sm:text-[13px] text-forest-light mt-1 leading-relaxed max-w-2xl">
+            ${isId
+              ? 'Aktivitas santai dan terarah selama liburan untuk terus menumbuhkan rasa ingin tahu, imajinasi, dan keterampilan anak. Klik kartu untuk melihat rincian program.'
+              : 'Calm, guided holiday programs to keep nurturing your child’s curiosity, imagination, and future skills. Click a card to view full details.'}
+          </p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        ${HOLIDAY_PROGRAMS.map(prog => {
+          const isConfirmed = Boolean(statusMap[prog.key]);
+          const isYoungAuthors = prog.key === 'young_authors';
+          const title = isId ? prog.title_id : prog.title_en;
+          const price = isId ? prog.price_id : prog.price_en;
+          const desc = isId ? prog.short_id : prog.short_en;
+          const categoryLabel = isYoungAuthors
+            ? (isId ? 'Menulis Kreatif · WhatsApp' : 'Creative Writing · WhatsApp')
+            : (isId ? 'Logika & Coding · Liburan' : 'Logic & Coding · Holiday');
+
+          const topAccentClass = isConfirmed
+            ? 'bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-400'
+            : (isYoungAuthors
+              ? 'bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400'
+              : 'bg-gradient-to-r from-sky-500 via-teal-400 to-indigo-500');
+
+          const cardThemeClass = isConfirmed
+            ? 'border-2 border-emerald-400 bg-gradient-to-br from-emerald-50/95 via-teal-50/35 to-white hover:border-emerald-500 shadow-sm'
+            : (isYoungAuthors
+              ? 'border border-amber-300/80 bg-gradient-to-br from-[#FFF8F1] via-white to-[#FFF3EB] hover:border-amber-400 shadow-xs'
+              : 'border border-sky-300/80 bg-gradient-to-br from-[#F0F9FF] via-white to-[#EEF2FF] hover:border-sky-400 shadow-xs');
+
+          const categoryBadgeClass = isConfirmed
+            ? 'bg-emerald-100 text-emerald-950 border border-emerald-300/80'
+            : (isYoungAuthors
+              ? 'bg-gradient-to-r from-amber-100 to-orange-100 text-amber-950 border border-amber-300/80'
+              : 'bg-gradient-to-r from-sky-100 to-indigo-100 text-sky-950 border border-sky-300/80');
+
+          const pricePillClass = isConfirmed
+            ? 'bg-emerald-500/15 text-emerald-950 border border-emerald-300'
+            : (isYoungAuthors
+              ? 'bg-amber-500/15 text-amber-950 border border-amber-300'
+              : 'bg-sky-500/15 text-sky-950 border border-sky-300');
+
+          const titleHoverClass = isConfirmed
+            ? 'group-hover:text-emerald-800'
+            : (isYoungAuthors ? 'group-hover:text-amber-900' : 'group-hover:text-sky-900');
+
+          const footerTextClass = isConfirmed
+            ? 'text-emerald-900'
+            : (isYoungAuthors ? 'text-amber-900 group-hover:text-orange-800' : 'text-sky-900 group-hover:text-indigo-800');
+
+          const arrowBadgeClass = isConfirmed
+            ? 'bg-emerald-200/80 text-emerald-950 group-hover:bg-emerald-600 group-hover:text-white'
+            : (isYoungAuthors
+              ? 'bg-amber-100 text-amber-900 group-hover:bg-amber-500 group-hover:text-white'
+              : 'bg-sky-100 text-sky-900 group-hover:bg-sky-600 group-hover:text-white');
+
+          return `
+            <button type="button" onclick="openHolidayProgramModal('${prog.key}')"
+              class="group relative overflow-hidden text-left p-4 sm:p-5 rounded-2xl transition-all duration-200 hover:-translate-y-1 hover:shadow-lg flex flex-col justify-between gap-4 ${cardThemeClass}">
+              <span class="absolute inset-x-0 top-0 h-1.5 ${topAccentClass}" aria-hidden="true"></span>
+              <div class="pt-1">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wide ${categoryBadgeClass}">
+                    ${escapeHTML(categoryLabel)}
+                  </span>
+                  ${isConfirmed
+                    ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-600 text-white shadow-2xs flex-shrink-0">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                        <span>${isId ? 'Terdaftar / Aktif' : 'Registered / Active'}</span>
+                      </span>`
+                    : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white/90 text-forest-light border border-sand-300 flex-shrink-0">
+                        ${isId ? 'Opsional' : 'Optional'}
+                      </span>`
+                  }
+                </div>
+
+                <h3 class="font-heading font-extrabold text-forest text-sm sm:text-base leading-snug transition-colors ${titleHoverClass}">
+                  ${escapeHTML(title)}
+                </h3>
+
+                <div class="mt-2.5 inline-flex items-center px-3 py-1 rounded-lg text-xs font-extrabold ${pricePillClass}">
+                  ${escapeHTML(price)}
+                </div>
+
+                <p class="text-xs text-forest-light mt-2.5 leading-relaxed">
+                  ${escapeHTML(desc)}
+                </p>
+              </div>
+
+              <div class="pt-3 border-t ${isConfirmed ? 'border-emerald-200/80' : (isYoungAuthors ? 'border-amber-200/70' : 'border-sky-200/70')} flex items-center justify-between gap-2 text-xs font-bold ${footerTextClass} transition-colors">
+                <span>${isConfirmed
+                  ? (isId ? 'Sudah Dikonfirmasi Admin · Lihat Detail' : 'Confirmed by Admin · View Details')
+                  : (isId ? 'Lihat Detail & Info Pendaftaran' : 'View Details & Registration Info')}</span>
+                <span class="inline-flex items-center justify-center w-7 h-7 rounded-full ${arrowBadgeClass} transition-all duration-200 flex-shrink-0" aria-hidden="true">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M9 5l7 7-7 7"/></svg>
+                </span>
+              </div>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+async function toggleParentHolidayProgram(parentId, programKey, targetStatus) {
+  if (!isAdminUser()) {
+    showToast(state.lang === 'id' ? 'Hanya admin yang dapat mengonfirmasi status program.' : 'Only admins can confirm program status.', '⚠️');
+    return;
+  }
+  const prog = HOLIDAY_PROGRAMS.find(p => p.key === programKey);
+  if (!prog) return;
+  const newStatus = Boolean(targetStatus);
+  const nowIso = newStatus ? new Date().toISOString() : null;
+
+  const p = (state.parents || []).find(item => item.id === parentId);
+  if (p) {
+    p[prog.dbCol] = newStatus;
+    p[prog.dbAtCol] = nowIso;
+  }
+  if (state.currentUser?.role === 'parent' && state.currentUser.id === parentId) {
+    state.currentUser[prog.dbCol] = newStatus;
+    state.currentUser[prog.dbAtCol] = nowIso;
+  }
+
+  try {
+    const raw = localStorage.getItem(`plego_holiday_programs_${parentId}`);
+    const existing = raw ? JSON.parse(raw) : {};
+    existing[prog.key] = newStatus;
+    localStorage.setItem(`plego_holiday_programs_${parentId}`, JSON.stringify(existing));
+  } catch { }
+
+  if (typeof sb !== 'undefined' && sb && parentId && !String(parentId).startsWith('mock-')) {
+    try {
+      const { error } = await sb
+        .from('parents')
+        .update({ [prog.dbCol]: newStatus, [prog.dbAtCol]: nowIso })
+        .eq('id', parentId);
+      if (error) {
+        console.warn('[Supabase] holiday program update warning (run supabase/holiday_programs_migration.sql if columns missing):', error.message);
+      }
+    } catch (e) {
+      console.warn('[Supabase] holiday program update exception:', e);
+    }
+  }
+
+  const progTitle = state.lang === 'id' ? prog.title_id : prog.title_en;
+  showToast(
+    state.lang === 'id'
+      ? `${progTitle}: ${newStatus ? 'Dikonfirmasi aktif' : 'Status direset'}.`
+      : `${progTitle}: ${newStatus ? 'Confirmed active' : 'Status reset'}.`,
+    '✓'
+  );
+  renderParents();
+  if (state.currentView === 'parentHub') renderParentHub();
+}
+window.toggleParentHolidayProgram = toggleParentHolidayProgram;
+
 function renderParents() {
   const grid = document.getElementById('parents-grid');
   const countLabel = document.getElementById('parents-count-label');
   if (!grid) return;
 
   const allParents = state.parents || [];
-  const query = state.parentSearchQuery || '';
+  const query = (state.parentSearchQuery || '').trim().toLowerCase();
+  const activeClassId = state.activeClassId || null;
 
   const filtered = allParents.filter(p => {
+    const student = p.students || (state.allStudents || []).find(s => s.id === p.student_id);
+    const studentClassId = student?.class_id || student?.classId || student?.classes?.id || null;
+    if (activeClassId && studentClassId !== activeClassId) {
+      return false;
+    }
     if (!query) return true;
     const parentName = String(p.parent_name || '').toLowerCase();
     const phone = String(p.phone_number || '').toLowerCase();
     const pin = String(p.pin || '').toLowerCase();
-    const student = p.students || (state.allStudents || []).find(s => s.id === p.student_id);
     const childName = String(student?.full_name || student?.name || '').toLowerCase();
     return parentName.includes(query) || phone.includes(query) || pin.includes(query) || childName.includes(query);
   });
@@ -7178,9 +7523,8 @@ function renderParents() {
   if (!filtered.length) {
     grid.innerHTML = `
       <div class="col-span-full p-8 text-center bg-sand-50 rounded-2xl border border-sand-200">
-        <span class="text-3xl block mb-2">👨‍👩‍👧</span>
         <p class="text-forest font-bold text-sm">${state.lang === 'id' ? 'Tidak ada data orang tua yang sesuai' : 'No parent accounts found'}</p>
-        <p class="text-forest-light text-xs mt-1">${state.lang === 'id' ? 'Gunakan kata kunci pencarian lain.' : 'Try a different search query.'}</p>
+        <p class="text-forest-light text-xs mt-1">${state.lang === 'id' ? 'Coba ubah filter kelas atau kata kunci pencarian lain.' : 'Try changing the class filter or search query.'}</p>
       </div>`;
     return;
   }
@@ -7191,7 +7535,9 @@ function renderParents() {
     const className = student?.classes?.name || student?.className || '';
     const schoolName = student?.classes?.schools?.name || student?.schoolName || '';
     const classSchoolBadge = [className, schoolName].filter(Boolean).join(' · ') || 'Plego STEM';
-    const hasPhoto = Boolean(p.has_photo_access || student?.has_photo_access);
+    const holidayStatus = getParentHolidayProgramStatus(p);
+    const isYoungAuthors = holidayStatus.young_authors;
+    const isCodingBootcamp = holidayStatus.coding_bootcamp;
 
     return `
       <article class="p-4 rounded-2xl bg-sand-50 border border-sand-200 hover:border-sage transition shadow-xs flex flex-col justify-between gap-3">
@@ -7226,27 +7572,39 @@ function renderParents() {
                 ${escapeHTML(p.pin || '—')}
               </span>
             </div>
-            <div class="flex items-center justify-between pt-1">
-              <span class="text-forest-light">${state.lang === 'id' ? 'Paket Foto (Rp 99rb):' : 'Photo Package (99k):'}</span>
-              ${hasPhoto
-                ? `<span class="inline-flex items-center gap-1 font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full text-[10px]">
-                    <svg class="w-3 h-3 text-emerald-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                    <span>${state.lang === 'id' ? 'Aktif Permanen' : 'Lifetime Active'}</span>
-                   </span>`
-                : `<span class="inline-flex items-center gap-1 font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full text-[10px]">
-                    <svg class="w-3 h-3 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    <span>${state.lang === 'id' ? 'Belum Bayar' : 'Unpaid'}</span>
-                   </span>`
-              }
+          </div>
+
+          <!-- Holiday Program Confirmation Management (Admin Exclusive) -->
+          <div class="mt-3 pt-2.5 border-t border-sand-200/70 space-y-2 text-[11px]">
+            <div class="font-bold text-forest">${state.lang === 'id' ? 'Konfirmasi Holiday Program:' : 'Holiday Program Confirmation:'}</div>
+            <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-xl border border-sand-200">
+              <div class="min-w-0">
+                <div class="font-bold text-forest truncate">Young Authors (Rp99.900)</div>
+                <span class="inline-block text-[10px] font-bold ${isYoungAuthors ? 'text-emerald-700' : 'text-forest-light'}">
+                  ${isYoungAuthors ? (state.lang === 'id' ? 'Terdaftar / Aktif' : 'Confirmed') : (state.lang === 'id' ? 'Belum Dikonfirmasi' : 'Not Confirmed')}
+                </span>
+              </div>
+              <button type="button" onclick="toggleParentHolidayProgram('${escapeHTML(p.id)}', 'young_authors', ${!isYoungAuthors})"
+                class="px-2 py-1 rounded-lg border text-[10px] font-bold transition flex-shrink-0 ${isYoungAuthors ? 'border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900' : 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900'}">
+                ${isYoungAuthors ? (state.lang === 'id' ? 'Batalkan' : 'Unconfirm') : (state.lang === 'id' ? 'Konfirmasi' : 'Confirm')}
+              </button>
+            </div>
+            <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-xl border border-sand-200">
+              <div class="min-w-0">
+                <div class="font-bold text-forest truncate">Bootcamp Coding (Rp99.900/sesi)</div>
+                <span class="inline-block text-[10px] font-bold ${isCodingBootcamp ? 'text-emerald-700' : 'text-forest-light'}">
+                  ${isCodingBootcamp ? (state.lang === 'id' ? 'Terdaftar / Aktif' : 'Confirmed') : (state.lang === 'id' ? 'Belum Dikonfirmasi' : 'Not Confirmed')}
+                </span>
+              </div>
+              <button type="button" onclick="toggleParentHolidayProgram('${escapeHTML(p.id)}', 'coding_bootcamp', ${!isCodingBootcamp})"
+                class="px-2 py-1 rounded-lg border text-[10px] font-bold transition flex-shrink-0 ${isCodingBootcamp ? 'border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900' : 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900'}">
+                ${isCodingBootcamp ? (state.lang === 'id' ? 'Batalkan' : 'Unconfirm') : (state.lang === 'id' ? 'Konfirmasi' : 'Confirm')}
+              </button>
             </div>
           </div>
         </div>
 
-        <div class="pt-2 flex items-center justify-between gap-2 border-t border-sand-200/60">
-          <button type="button" onclick="toggleParentChildPhotoAccess('${escapeHTML(p.id)}', '${escapeHTML(student?.id || p.student_id || '')}', ${!hasPhoto})"
-            class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition flex items-center gap-1 ${hasPhoto ? 'border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100' : 'border-emerald-300 text-emerald-900 bg-emerald-50 hover:bg-emerald-100'}">
-            <span>${hasPhoto ? (state.lang === 'id' ? 'Set Belum Bayar' : 'Set Unpaid') : (state.lang === 'id' ? 'Aktifkan Paket' : 'Enable Access')}</span>
-          </button>
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-sand-200/60">
           <button type="button" onclick="openEditParentModal('${escapeHTML(p.id)}', '${escapeHTML(p.student_id || '')}')"
             class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-2xs transition flex items-center gap-1.5 garden-interactive-btn">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
@@ -7311,7 +7669,10 @@ async function handleSaveEditParent(event) {
   const parentName = document.getElementById('edit-parent-name').value.trim();
   const rawPhone = document.getElementById('edit-parent-phone').value.trim();
   const pin = document.getElementById('edit-parent-pin').value.trim();
-  const hasPhotoAccess = Boolean(document.getElementById('edit-parent-photo-access')?.checked);
+  const photoAccessEl = document.getElementById('edit-parent-photo-access');
+  const hasPhotoAccess = photoAccessEl
+    ? Boolean(photoAccessEl.checked)
+    : Boolean((state.parents || []).find(p => p.id === parentId || (studentId && p.student_id === studentId))?.has_photo_access);
   const driveUrl = document.getElementById('edit-parent-drive-url')?.value.trim() || null;
   const submitBtn = document.getElementById('edit-parent-submit-btn');
 
@@ -7971,9 +8332,35 @@ function isGenericDriveHomeUrl(url) {
   return /^https?:\/\/drive\.google\.com\/?(?:drive\/(?:u\/\d+\/)?home\/?)?(?:\?.*)?$/i.test(clean);
 }
 
+function getLocalObsDriveLinksMap() {
+  try {
+    const raw = localStorage.getItem('plego_obs_drive_links');
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function setLocalObsDriveLink(obsId, url) {
+  if (!obsId) return;
+  try {
+    const map = getLocalObsDriveLinksMap();
+    const clean = String(url || '').trim();
+    if (clean) {
+      map[obsId] = clean;
+    } else {
+      delete map[obsId];
+    }
+    localStorage.setItem('plego_obs_drive_links', JSON.stringify(map));
+  } catch { }
+}
+
 function getMissionDriveUrl(obs) {
   if (!obs) return '';
+  const localMap = getLocalObsDriveLinksMap();
+  const localOverride = obs.id ? localMap[obs.id] : '';
   const candidates = [
+    localOverride,
     obs.drive_view_url,
     obs.drive_photo_url,
     obs.drive_url,
@@ -8000,53 +8387,18 @@ function getMissionDriveUrl(obs) {
 }
 
 function getMissionDriveStatus(obs, student) {
-  const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
-  let expiresAtMs = null;
-
-  if (obs && obs.drive_expires_at) {
-    const parsed = new Date(obs.drive_expires_at).getTime();
-    if (!Number.isNaN(parsed)) expiresAtMs = parsed;
-  } else if (obs && obs.drive_uploaded_at) {
-    const uploadedMs = new Date(obs.drive_uploaded_at).getTime();
-    if (!Number.isNaN(uploadedMs)) expiresAtMs = uploadedMs + FOURTEEN_DAYS_MS;
-  } else if (obs && obs.created_at && (obs.drive_view_url || obs.drive_photo_url || obs.drive_file_id)) {
-    const createdMs = new Date(obs.created_at).getTime();
-    if (!Number.isNaN(createdMs)) expiresAtMs = createdMs + FOURTEEN_DAYS_MS;
-  }
-
-  const isExpired = Boolean(expiresAtMs && Date.now() >= expiresAtMs);
-  const remainingDays = expiresAtMs ? Math.max(0, Math.ceil((expiresAtMs - Date.now()) / (24 * 60 * 60 * 1000))) : 14;
   const rawUrl = getMissionDriveUrl(obs, student);
-
   return {
-    isExpired,
+    isExpired: false,
     hasDriveLink: Boolean(rawUrl),
-    driveUrl: isExpired ? '' : rawUrl,
-    expiresAt: expiresAtMs ? new Date(expiresAtMs).toISOString() : null,
-    remainingDays,
+    driveUrl: rawUrl,
+    expiresAt: null,
+    remainingDays: null,
   };
 }
 
 function renderMissionDriveActionHtml(driveStatus, lang = state.lang, compact = false) {
   const isId = lang !== 'en';
-  if (driveStatus && driveStatus.isExpired) {
-    if (compact) {
-      return `
-        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-100 text-rose-800 text-[10px] font-bold border border-rose-200"
-          title="${isId ? 'Tautan Google Drive telah kedaluwarsa setelah 14 hari.' : 'Google Drive link expired after 14 days.'}">
-          <span>Expired</span>
-        </span>
-      `;
-    }
-    return `
-      <div class="w-full py-2 px-3 rounded-xl bg-rose-50 text-rose-800 font-bold text-xs border border-rose-200 flex items-center justify-center gap-1.5"
-        title="${isId ? 'Tautan Google Drive telah kedaluwarsa setelah 14 hari.' : 'Google Drive link expired after 14 days.'}">
-        <svg class="w-3.5 h-3.5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        <span>${isId ? 'Expired (Kedaluwarsa 14 Hari)' : 'Expired (14-Day Limit)'}</span>
-      </div>
-    `;
-  }
-
   const url = driveStatus?.driveUrl || '';
   if (!url) {
     if (compact) {
@@ -8079,7 +8431,7 @@ function renderMissionDriveActionHtml(driveStatus, lang = state.lang, compact = 
     <a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer"
       class="w-full py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-2xs transition flex items-center justify-center gap-1.5">
       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-      <span>${isId ? 'Buka Google Drive Misi Ini' : 'Open Google Drive for this Mission'}</span>
+      <span>${isId ? 'Buka Dokumentasi Google Drive' : 'Open Google Drive Link'}</span>
     </a>
   `;
 }
@@ -8459,307 +8811,105 @@ async function simulatePhotoAccessPayment(studentId, newStatus) {
 }
 window.simulatePhotoAccessPayment = simulatePhotoAccessPayment;
 
+function openPreviewObsDriveEdit(obsId) {
+  if (!['admin', 'teacher'].includes(state.currentUser?.role)) return;
+  state.editingPreviewDriveObsId = obsId;
+  if (typeof renderParentHub === 'function') renderParentHub();
+  setTimeout(() => {
+    const input = document.getElementById(`preview-drive-input-${obsId}`);
+    if (input) {
+      input.focus();
+      input.select();
+    }
+  }, 30);
+}
+window.openPreviewObsDriveEdit = openPreviewObsDriveEdit;
+
+function cancelPreviewObsDriveEdit() {
+  state.editingPreviewDriveObsId = null;
+  if (typeof renderParentHub === 'function') renderParentHub();
+}
+window.cancelPreviewObsDriveEdit = cancelPreviewObsDriveEdit;
+
+async function savePreviewObsDriveLink(obsId) {
+  if (!['admin', 'teacher'].includes(state.currentUser?.role)) {
+    showToast(state.lang === 'id' ? 'Akses edit ditolak.' : 'Permission denied.', '⚠️');
+    return;
+  }
+  const input = document.getElementById(`preview-drive-input-${obsId}`);
+  const rawUrl = (input?.value || '').trim();
+  if (rawUrl && !isValidHttpUrl(rawUrl)) {
+    showToast(state.lang === 'id'
+      ? 'Masukkan link Google Drive / URL yang valid (diawali https://).'
+      : 'Please enter a valid Google Drive URL (starting with https://).', '⚠️');
+    return;
+  }
+
+  const cleanUrl = rawUrl || null;
+  if (typeof setLocalObsDriveLink === 'function') {
+    setLocalObsDriveLink(obsId, cleanUrl);
+  }
+  const dbObs = (state.databaseObservations || []).find(o => o.id === obsId);
+  if (dbObs) {
+    dbObs.drive_photo_url = cleanUrl || '';
+    dbObs.drive_view_url = cleanUrl || '';
+  }
+
+  if (typeof sb !== 'undefined' && sb && obsId && !String(obsId).startsWith('mock-')) {
+    try {
+      let { error } = await sb
+        .from('observations')
+        .update({ drive_photo_url: cleanUrl, drive_view_url: cleanUrl })
+        .eq('id', obsId);
+      if (error && (error.code === '42703' || /drive_view_url/i.test(String(error.message || '')))) {
+        await sb.from('observations').update({ drive_photo_url: cleanUrl }).eq('id', obsId);
+      }
+    } catch (err) {
+      console.warn('[PreviewDriveEdit] Supabase update fallback to local state:', err);
+    }
+  }
+
+  state.editingPreviewDriveObsId = null;
+  if (typeof applyDatabaseObservations === 'function') applyDatabaseObservations();
+  if (typeof renderParentHub === 'function') renderParentHub();
+  if (typeof renderObservations === 'function') renderObservations();
+  showToast(state.lang === 'id' ? 'Link Google Drive berhasil diperbarui.' : 'Google Drive link updated.', '✓');
+}
+window.savePreviewObsDriveLink = savePreviewObsDriveLink;
+
 function renderParentPhotoFeed(observations) {
   const feed = document.getElementById('parent-photo-feed');
   if (!feed) return;
 
+  const canEditPreviewDrive = ['admin', 'teacher'].includes(state.currentUser?.role);
   const currentStudent = (state.currentUser?.role === 'parent' ? state.students : state.allStudents)?.find(s => s.id === state.previewStudentId) || state.students?.[0] || state.allStudents?.[0];
-  const hasPhotoAccess = Boolean(currentStudent?.has_photo_access ?? (state.currentUser?.role === 'parent' ? state.currentUser.has_photo_access : false));
-  const driveUrl = currentStudent?.drive_archive_url || state.currentUser?.drive_archive_url || 'https://drive.google.com';
 
-  // Filter out any observations with "izin" status defensively
+  // Filter out any observations with "izin" or "sakit" status defensively
   const validMissions = (observations || []).filter(obs => !isObservationExcused(obs));
 
-  // Grace period calculation (14 days)
-  const graceStart = currentStudent?.photo_grace_started_at || state.currentUser?.photo_grace_started_at || currentStudent?.created_at || new Date().toISOString();
-  const elapsedDays = Math.floor((Date.now() - new Date(graceStart).getTime()) / (1000 * 60 * 60 * 24));
-  const remainingDays = Math.max(0, 14 - (isNaN(elapsedDays) ? 0 : elapsedDays));
+  const holidayProgramsHtml = renderHolidayProgramsSectionHtml();
+  const holidaySectionEl = document.getElementById('parent-holiday-programs-section');
+  if (holidaySectionEl) {
+    holidaySectionEl.innerHTML = holidayProgramsHtml;
+  }
 
-  // WhatsApp confirmation text
-  const childDisplayName = currentStudent?.name || (state.lang === 'id' ? 'Siswa Plego' : 'Plego Student');
-  const waConfirmText = state.lang === 'id'
-    ? `Halo Admin Plego, saya ingin konfirmasi pembayaran Paket Akses Foto Dokumentasi Permanen (Rp 99.000) untuk anak saya: ${childDisplayName}. Terima kasih.`
-    : `Hello Plego Admin, I would like to confirm payment for the Permanent Photo Access Package (Rp 99,000) for my child: ${childDisplayName}. Thank you.`;
-  const waConfirmUrl = `https://wa.me/6281234567890?text=${encodeURIComponent(waConfirmText)}`;
-
-  if (!hasPhotoAccess) {
-    // UNPAID STATE: 14-day grace alert inside Mission List section, Rp 99.000 offer card, and PER-MISSION Google Drive access list
-    const warning14DaysHtml = `
-      <div class="rounded-2xl border border-rose-200 bg-rose-50/95 p-4 text-forest shadow-2xs mb-3.5">
-        <div class="flex items-start gap-3">
-          <div class="w-8 h-8 rounded-xl bg-rose-100 border border-rose-200 flex items-center justify-center text-rose-700 flex-shrink-0 mt-0.5">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-          </div>
-          <div class="flex-1 min-w-0">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="font-heading font-bold text-rose-950 text-xs sm:text-sm">
-                ${state.lang === 'id' ? 'Peringatan: Masa Penyimpanan Sementara' : 'Warning: Temporary Storage Period'}
-              </h3>
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-200 text-rose-900 tracking-wide">
-                ${state.lang === 'id' ? `Sisa Waktu: ${remainingDays} Hari` : `Time Left: ${remainingDays} Days`}
-              </span>
-            </div>
-            <p class="text-rose-800 text-xs mt-1 leading-relaxed">
-              ${state.lang === 'id'
-                ? 'Dokumentasi foto momen belajar anak disimpan sementara selama 14 hari. Jika paket akses foto permanen Rp 99.000 tidak diaktifkan dalam 14 hari ke depan, data/akses foto di portal akan hilang (sementara dokumentasi per misi tetap dapat diakses melalui tombol Google Drive pada masing-masing misi).'
-                : 'Child learning moment photo documentation is stored temporarily for 14 days. If the Rp 99,000 permanent photo access package is not activated within the next 14 days, photo documentation in the portal will expire (while per-mission documentation remains accessible via the Google Drive button on each mission).'}
-            </p>
-          </div>
+  const missionSectionHtml = validMissions.length ? `
+    <div class="col-span-full pt-3 border-t border-sand-200/80">
+      <div class="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
+        <div>
+          <h3 class="font-heading font-bold text-forest text-sm sm:text-base">
+            ${state.lang === 'id' ? 'Daftar Misi & Akses Google Drive Per Aktivitas' : 'Mission List & Per-Activity Google Drive Access'}
+          </h3>
+          <p class="text-xs text-forest-light mt-0.5">
+            ${state.lang === 'id' ? 'Buka tautan Google Drive dokumentasi untuk setiap misi yang telah dilaksanakan.' : 'Open the Google Drive documentation link for each completed mission.'}
+          </p>
         </div>
-      </div>
-    `;
-
-    const missionCardsHtml = validMissions.length ? `
-      <div class="col-span-full mt-4">
-        <div class="flex items-center justify-between mb-3">
-          <div>
-            <h3 class="font-heading font-bold text-forest text-sm sm:text-base">
-              ${state.lang === 'id' ? 'Daftar Misi & Akses Google Drive Per Aktivitas' : 'Mission List & Per-Activity Google Drive Access'}
-            </h3>
-            <p class="text-xs text-forest-light">
-              ${state.lang === 'id'
-                ? 'Tautan folder Google Drive resmi per masing-masing misi yang diikuti anak.'
-                : 'Official Google Drive folder links for each completed mission.'}
-            </p>
-          </div>
+        <div class="flex items-center gap-2 flex-wrap">
           <span class="px-2.5 py-1 rounded-full bg-sand-200/80 text-forest font-bold text-[11px] flex-shrink-0">
             ${state.lang === 'id' ? `${validMissions.length} Misi` : `${validMissions.length} Missions`}
           </span>
         </div>
-
-        <!-- 14-day grace period warning inside Mission List section -->
-        ${warning14DaysHtml}
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          ${validMissions.map(obs => {
-            const missionTitle = obs.milestone || (state.lang === 'id' ? 'Momen Pembelajaran' : 'Learning Moment');
-            const createdAt = obs.created_at ? new Date(obs.created_at) : null;
-            const timestamp = createdAt && !Number.isNaN(createdAt.getTime())
-              ? createdAt.toLocaleDateString(state.lang === 'id' ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })
-              : (obs.time || '');
-            const missionDriveStatus = getMissionDriveStatus(obs, currentStudent);
-            const domain = getDomainColor(obs.domain);
-
-            return `
-              <div class="p-3.5 rounded-2xl bg-white border border-sand-200 shadow-2xs hover:shadow-xs transition flex flex-col justify-between gap-2.5">
-                <div>
-                  <div class="flex items-center justify-between gap-2 mb-1.5">
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${domain.bgLight} ${domain.textColor}">
-                      ${escapeHTML(domain.label)}
-                    </span>
-                    <span class="text-[11px] text-forest-light font-medium">
-                      ${escapeHTML(timestamp)}
-                    </span>
-                  </div>
-                  <h4 class="font-heading font-bold text-forest text-xs sm:text-sm leading-snug line-clamp-1" title="${escapeHTML(missionTitle)}">
-                    ${escapeHTML(missionTitle)}
-                  </h4>
-                  <p class="text-xs text-forest-light mt-1 line-clamp-2 leading-relaxed">
-                    ${escapeHTML(obs.anecdote || (state.lang === 'id' ? 'Aktivitas pembelajaran selesai tercatat.' : 'Learning activity recorded.'))}
-                  </p>
-                </div>
-
-                <div class="pt-2 border-t border-sand-200/70 space-y-2">
-                  <div class="flex items-center justify-between text-[11px]">
-                    <span class="text-amber-800 font-semibold flex items-center gap-1">
-                      <svg class="w-3.5 h-3.5 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                      <span>${state.lang === 'id' ? 'Foto Web: Terkunci (Paket Rp 99rb)' : 'Web Photo: Locked (99k pkg)'}</span>
-                    </span>
-                  </div>
-
-                  ${renderMissionDriveActionHtml(missionDriveStatus, state.lang, false)}
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
       </div>
-    ` : `
-      <div class="col-span-full mt-4">
-        <div class="flex items-center justify-between mb-3">
-          <div>
-            <h3 class="font-heading font-bold text-forest text-sm sm:text-base">
-              ${state.lang === 'id' ? 'Daftar Misi & Akses Google Drive Per Aktivitas' : 'Mission List & Per-Activity Google Drive Access'}
-            </h3>
-            <p class="text-xs text-forest-light">
-              ${state.lang === 'id'
-                ? 'Tautan folder Google Drive resmi per masing-masing misi yang diikuti anak.'
-                : 'Official Google Drive folder links for each completed mission.'}
-            </p>
-          </div>
-          <span class="px-2.5 py-1 rounded-full bg-sand-200/80 text-forest font-bold text-[11px] flex-shrink-0">
-            ${state.lang === 'id' ? '0 Misi' : '0 Missions'}
-          </span>
-        </div>
-
-        <!-- 14-day grace period warning inside Mission List section -->
-        ${warning14DaysHtml}
-
-        <div class="p-6 text-center bg-sand-50 rounded-2xl border border-dashed border-sand-300 mt-2">
-          <p class="text-xs text-forest-light">${state.lang === 'id' ? 'Belum ada misi pembelajaran yang tersimpan untuk anak ini.' : 'No learning missions recorded for this child yet.'}</p>
-        </div>
-      </div>
-    `;
-
-    feed.innerHTML = `
-      <!-- Rp 99.000 Permanent Photo Access Offer Card (Strictly Zero Emojis) -->
-      <div class="col-span-full rounded-2xl border border-amber-300/80 bg-gradient-to-br from-amber-50/90 via-cream to-sand-50 p-5 text-forest shadow-sm">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-sand-200/80 pb-4">
-          <div>
-            <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-200/80 text-amber-950 mb-1.5">
-              ${state.lang === 'id' ? 'Paket Resmi Plego STEM' : 'Official Plego STEM Package'}
-            </span>
-            <h3 class="font-heading font-bold text-forest text-base sm:text-lg">
-              ${state.lang === 'id' ? 'Akses Foto Dokumentasi Permanen' : 'Permanent Photo Documentation Access'}
-            </h3>
-            <p class="text-xs text-forest-light mt-0.5">
-              ${state.lang === 'id'
-                ? 'Simpan seluruh rekam jejak visual kreativitas, eksperimen, dan proyek STEM anak selamanya.'
-                : 'Preserve all visual records of your child\'s creativity, experiments, and STEM projects forever.'}
-            </p>
-          </div>
-          <div class="text-left md:text-right flex-shrink-0">
-            <div class="text-2xl font-black text-amber-900 font-heading">Rp 99.000</div>
-            <div class="text-[10px] font-bold text-amber-800 uppercase tracking-wider">
-              ${state.lang === 'id' ? 'Sekali Bayar · Akses Selamanya' : 'One-time Payment · Lifetime Access'}
-            </div>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 my-4 text-xs">
-          <div class="p-3 rounded-xl bg-white/80 border border-sand-200 shadow-2xs">
-            <div class="w-6 h-6 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center mb-1.5 font-bold">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-            </div>
-            <div class="font-bold text-forest text-xs">${state.lang === 'id' ? 'Galeri Web Lengkap' : 'Full Web Gallery'}</div>
-            <div class="text-[11px] text-forest-light mt-0.5">${state.lang === 'id' ? 'Foto tampil langsung di timeline portofolio anak tanpa batas waktu.' : 'Photos display directly in child portfolio timeline indefinitely.'}</div>
-          </div>
-          <div class="p-3 rounded-xl bg-white/80 border border-sand-200 shadow-2xs">
-            <div class="w-6 h-6 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center mb-1.5 font-bold">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-            </div>
-            <div class="font-bold text-forest text-xs">${state.lang === 'id' ? 'Resolusi Utuh' : 'Full Resolution'}</div>
-            <div class="text-[11px] text-forest-light mt-0.5">${state.lang === 'id' ? 'Unduh dan simpan dokumentasi berkualitas tinggi untuk kenang-kenangan.' : 'Download and preserve high-quality moments for lifelong memories.'}</div>
-          </div>
-          <div class="p-3 rounded-xl bg-white/80 border border-sand-200 shadow-2xs">
-            <div class="w-6 h-6 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center mb-1.5 font-bold">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-            </div>
-            <div class="font-bold text-forest text-xs">${state.lang === 'id' ? 'Aman & Bebas Khawatir' : 'Safe & Worry-Free'}</div>
-            <div class="text-[11px] text-forest-light mt-0.5">${state.lang === 'id' ? 'Dokumentasi tidak akan dihapus atau kedaluwarsa setelah 14 hari.' : 'Documentation will not be deleted or expire after 14 days.'}</div>
-          </div>
-        </div>
-
-        <div class="pt-3 border-t border-sand-200/80 flex flex-wrap items-center justify-between gap-3">
-          <a href="${escapeHTML(waConfirmUrl)}" target="_blank" rel="noopener noreferrer"
-            class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-soft transition flex items-center gap-2">
-            <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.711 2.598 2.669-.699c.969.539 1.944.825 2.791.825 3.181 0 5.767-2.586 5.768-5.766 0-3.18-2.586-5.766-5.768-5.766zm9.969 5.828c0 5.523-4.477 10-10 10-1.748 0-3.39-.452-4.819-1.243l-5.181 1.355 1.378-5.034c-.886-1.488-1.378-3.218-1.378-5.078 0-5.523 4.477-10 10-10s10 4.477 10 10z"/></svg>
-            <span>${state.lang === 'id' ? 'Konfirmasi via WhatsApp' : 'Confirm via WhatsApp'}</span>
-          </a>
-
-          <!-- Developer Testing Mode Button -->
-          <button type="button" onclick="simulatePhotoAccessPayment('${escapeHTML(currentStudent?.id || '')}', true)"
-            class="px-3.5 py-2 rounded-xl bg-sand-200/90 hover:bg-sand-300 text-forest font-bold text-xs border border-sand-300 transition flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5 text-forest-light" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-            <span>${state.lang === 'id' ? 'Simulasi Bayar Paket (Dev Mode)' : 'Simulate Payment (Dev Mode)'}</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Per-Mission Google Drive Access Grid -->
-      ${missionCardsHtml}
-    `;
-    return;
-  }
-
-  // PAID STATE: Verified Lifetime Access Banner (strictly NO EMOJIS)
-  const photoModeToggleBtnHtml = `
-    <button type="button" onclick="toggleDocumentationPhotos()"
-      class="px-3 py-1.5 rounded-xl border text-xs font-bold transition shadow-2xs flex items-center gap-1.5 ${state.showDocumentationPhotos ? 'bg-emerald-100 hover:bg-emerald-200 border-emerald-300 text-emerald-950' : 'bg-amber-100 hover:bg-amber-200 border-amber-300 text-amber-950'}"
-      title="${state.showDocumentationPhotos
-        ? (state.lang === 'id' ? 'Tampilan foto aktif. Klik untuk mode hemat egress.' : 'Photos active. Click for egress saver mode.')
-        : (state.lang === 'id' ? 'Foto dinonaktifkan (hemat egress). Klik untuk mengaktifkan foto.' : 'Photos disabled (egress saver). Click to enable photos.')}">
-      <svg class="w-3.5 h-3.5 ${state.showDocumentationPhotos ? 'text-emerald-800' : 'text-amber-800'}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-      <span>${state.showDocumentationPhotos ? 'Foto: ON' : (state.lang === 'id' ? 'Foto: OFF (Hemat Egress)' : 'Photos: OFF (Egress Saver)')}</span>
-    </button>
-  `;
-
-  const verifiedBannerHtml = `
-    <div class="col-span-full rounded-2xl border border-emerald-200 bg-emerald-50/90 p-4 text-forest shadow-2xs mb-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-800 flex-shrink-0 shadow-2xs">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-        </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h3 class="font-heading font-bold text-emerald-950 text-xs sm:text-sm">
-              ${state.lang === 'id' ? 'Paket Akses Foto Permanen Aktif' : 'Permanent Photo Access Active'}
-            </h3>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-200 text-emerald-900">
-              ${state.lang === 'id' ? 'Terverifikasi' : 'Verified'}
-            </span>
-          </div>
-          <p class="text-emerald-800 text-xs mt-0.5 truncate">
-            ${state.lang === 'id'
-              ? 'Dokumentasi momen belajar anak tersimpan selamanya tanpa batas waktu.'
-              : 'Child learning moments are stored permanently without expiration.'}
-          </p>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-2 flex-shrink-0 flex-wrap">
-        ${photoModeToggleBtnHtml}
-        <a href="${escapeHTML(driveUrl)}" target="_blank" rel="noopener noreferrer"
-          class="px-3 py-1.5 rounded-xl bg-white border border-emerald-300 text-emerald-900 font-bold text-xs hover:bg-emerald-100 transition shadow-2xs flex items-center gap-1.5">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-          <span>${state.lang === 'id' ? 'Cadangan Drive' : 'Drive Backup'}</span>
-        </a>
-        <button type="button" onclick="simulatePhotoAccessPayment('${escapeHTML(currentStudent?.id || '')}', false)"
-          class="px-2.5 py-1.5 rounded-xl border border-sand-300 bg-sand-100 hover:bg-sand-200 text-forest-light text-[11px] font-semibold transition"
-          title="${state.lang === 'id' ? 'Uji kembali tampilan saat belum bayar' : 'Test unpaid view'}">
-          <span>${state.lang === 'id' ? 'Reset (Dev)' : 'Reset (Dev)'}</span>
-        </button>
-      </div>
-    </div>
-  `;
-
-  // Paid Missions Section: Displays each individual mission with its own documentation photo
-  const paidMissionSectionHtml = validMissions.length ? `
-    <div class="col-span-full mt-2">
-      <div class="flex items-center justify-between mb-3">
-        <div>
-          <h3 class="font-heading font-bold text-forest text-sm sm:text-base">
-            ${state.lang === 'id' ? 'Daftar Misi & Akses Foto Dokumentasi' : 'Mission List & Photo Documentation Access'}
-          </h3>
-          <p class="text-xs text-forest-light">
-            ${state.showDocumentationPhotos
-              ? (state.lang === 'id' ? 'Foto dokumentasi misi tersimpan permanen. Klik foto untuk melihat resolusi penuh.' : 'Permanent mission photos. Click photo to view in full resolution.')
-              : (state.lang === 'id' ? 'Tampilan foto dinonaktifkan (mode hemat egress). Aktifkan foto untuk melihat dokumentasi langsung.' : 'Photos disabled (egress saver mode). Enable photos to view documentation directly.')}
-          </p>
-        </div>
-        <span class="px-2.5 py-1 rounded-full bg-sand-200/80 text-forest font-bold text-[11px] flex-shrink-0">
-          ${state.lang === 'id' ? `${validMissions.length} Misi` : `${validMissions.length} Missions`}
-        </span>
-      </div>
-
-      ${!state.showDocumentationPhotos ? `
-        <div class="rounded-2xl border border-amber-200 bg-amber-50/90 p-3.5 text-forest shadow-2xs mb-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div class="flex items-center gap-2.5 text-xs text-amber-900">
-            <div class="w-7 h-7 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center flex-shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-            </div>
-            <div>
-              <span class="font-bold">${state.lang === 'id' ? 'Mode Hemat Egress Aktif (Foto: OFF)' : 'Egress Saver Active (Photos: OFF)'}</span>
-              <span class="block text-[11px] text-amber-800 mt-0.5">${state.lang === 'id' ? 'Foto tersimpan aman di cloud. Klik tombol untuk menampilkan galeri foto masing-masing misi.' : 'Photos are stored safely in cloud. Click button to view photos for each mission.'}</span>
-            </div>
-          </div>
-          <button type="button" onclick="toggleDocumentationPhotos(true)"
-            class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-2xs transition flex items-center gap-1.5 flex-shrink-0">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-            <span>${state.lang === 'id' ? 'Aktifkan Tampilan Foto (ON)' : 'Enable Photos (ON)'}</span>
-          </button>
-        </div>
-      ` : ''}
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
         ${validMissions.map(obs => {
@@ -8770,15 +8920,9 @@ function renderParentPhotoFeed(observations) {
             : (obs.time || '');
           const missionDriveStatus = getMissionDriveStatus(obs, currentStudent);
           const domain = getDomainColor(obs.domain);
-          const origPath = obs.original_photo_path || obs.photo_path;
-          let rawPhoto = obs.photo_signed_url || obs.photo_url || '';
-          if (!rawPhoto && origPath && typeof signedPhotoCache !== 'undefined' && signedPhotoCache.has(origPath)) {
-            rawPhoto = signedPhotoCache.get(origPath).url;
-          }
-          const photoUrl = (state.showDocumentationPhotos ? rawPhoto : '') || '';
 
           return `
-            <div class="p-3.5 rounded-2xl bg-white border border-sand-200 shadow-2xs hover:shadow-xs transition flex flex-col justify-between gap-3">
+            <div class="p-3.5 rounded-2xl bg-white border border-sand-200/90 shadow-2xs hover:border-sage/50 hover:shadow-sm transition flex flex-col justify-between gap-3">
               <div>
                 <div class="flex items-center justify-between gap-2 mb-2">
                   <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${domain.bgLight} ${domain.textColor}">
@@ -8787,40 +8931,6 @@ function renderParentPhotoFeed(observations) {
                   <span class="text-[11px] text-forest-light font-medium">
                     ${escapeHTML(timestamp)}
                   </span>
-                </div>
-
-                <div class="w-full aspect-video rounded-xl overflow-hidden bg-sand-100 border border-sand-200 mb-2.5 relative group">
-                  ${photoUrl ? `
-                    <img src="${escapeHTML(photoUrl)}" alt="${escapeHTML(missionTitle)}"
-                      loading="lazy" decoding="async"
-                      onerror="handleObservationPhotoError(this, '${escapeHTML(obs.photo_path || '')}')"
-                      class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
-                    <button type="button" data-parent-photo="${escapeHTML(photoUrl)}"
-                      data-photo-title="${escapeHTML(missionTitle)}"
-                      data-photo-caption="${escapeHTML(obs.anecdote || '')}"
-                      data-photo-meta="${escapeHTML(timestamp)}"
-                      class="absolute inset-0 bg-forest/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold gap-1.5 backdrop-blur-[2px]">
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"/></svg>
-                      <span>${state.lang === 'id' ? 'Perbesar' : 'Enlarge'}</span>
-                    </button>
-                  ` : (state.showDocumentationPhotos ? `
-                    <div class="w-full h-full flex flex-col items-center justify-center p-3 text-center bg-sand-50">
-                      <div class="w-8 h-8 rounded-full bg-sand-200 text-forest flex items-center justify-center mb-1">
-                        <svg class="w-4 h-4 text-forest-light" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                      </div>
-                      <span class="text-[11px] font-semibold text-forest">${state.lang === 'id' ? 'Foto Belum Diunggah' : 'No Photo Uploaded'}</span>
-                      <span class="text-[9px] text-forest-light mt-0.5">${state.lang === 'id' ? 'Tersimpan sebagai catatan observasi' : 'Saved as observation record'}</span>
-                    </div>
-                  ` : `
-                    <button type="button" onclick="toggleDocumentationPhotos(true)"
-                      class="w-full h-full flex flex-col items-center justify-center p-3 text-center bg-amber-50/80 hover:bg-amber-100/90 transition text-amber-900 group">
-                      <div class="w-8 h-8 rounded-lg bg-amber-100 group-hover:bg-amber-200 text-amber-800 flex items-center justify-center mb-1 transition shadow-2xs">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                      </div>
-                      <span class="text-[11px] font-bold text-amber-900">${state.lang === 'id' ? 'Mode Hemat Egress: OFF' : 'Egress Saver: OFF'}</span>
-                      <span class="text-[10px] text-amber-700 underline font-semibold mt-0.5">${state.lang === 'id' ? 'Klik Aktifkan Foto' : 'Click to Enable'}</span>
-                    </button>
-                  `)}
                 </div>
 
                 <h4 class="font-heading font-bold text-forest text-xs sm:text-sm leading-snug line-clamp-1" title="${escapeHTML(missionTitle)}">
@@ -8832,26 +8942,35 @@ function renderParentPhotoFeed(observations) {
               </div>
 
               <div class="pt-2 border-t border-sand-200/70 space-y-2">
-                <div class="flex items-center justify-between text-[11px]">
-                  ${photoUrl ? `
-                    <span class="text-emerald-700 font-semibold flex items-center gap-1">
-                      <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                      <span>${state.lang === 'id' ? 'Foto Web: Tampil Penuh' : 'Web Photo: Displayed'}</span>
-                    </span>
-                  ` : (state.showDocumentationPhotos ? `
-                    <span class="text-forest-light font-medium flex items-center gap-1">
-                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                      <span>${state.lang === 'id' ? 'Catatan Misi' : 'Mission Note'}</span>
-                    </span>
-                  ` : `
-                    <span class="text-amber-800 font-semibold flex items-center gap-1">
-                      <svg class="w-3.5 h-3.5 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                      <span>${state.lang === 'id' ? 'Foto Web: Dinonaktifkan' : 'Web Photo: Disabled'}</span>
-                    </span>
-                  `)}
-                </div>
-
                 ${renderMissionDriveActionHtml(missionDriveStatus, state.lang, false)}
+                ${canEditPreviewDrive ? (state.editingPreviewDriveObsId === obs.id ? `
+                  <div class="p-2.5 rounded-xl bg-sky-50/80 border border-sky-200 space-y-2">
+                    <label for="preview-drive-input-${escapeHTML(obs.id)}" class="block text-[10px] font-bold text-forest">
+                      ${state.lang === 'id' ? 'Tempelkan Link Google Drive:' : 'Paste Google Drive Link:'}
+                    </label>
+                    <input type="url" id="preview-drive-input-${escapeHTML(obs.id)}"
+                      value="${escapeHTML(missionDriveStatus.driveUrl || '')}"
+                      placeholder="https://drive.google.com/drive/folders/... atau /file/d/..."
+                      class="w-full text-[11px] px-2.5 py-1.5 rounded-lg bg-white border border-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-500 text-forest">
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" onclick="savePreviewObsDriveLink('${escapeHTML(obs.id)}')"
+                        class="flex-1 py-1.5 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold transition">
+                        ${state.lang === 'id' ? 'Simpan Link' : 'Save Link'}
+                      </button>
+                      <button type="button" onclick="cancelPreviewObsDriveEdit()"
+                        class="py-1.5 px-2.5 rounded-lg bg-white hover:bg-sand-100 text-forest-light border border-sand-300 text-[11px] font-bold transition">
+                        ${state.lang === 'id' ? 'Batal' : 'Cancel'}
+                      </button>
+                    </div>
+                  </div>
+                ` : `
+                  <button type="button" onclick="openPreviewObsDriveEdit('${escapeHTML(obs.id)}')"
+                    class="w-full py-1.5 px-3 rounded-xl bg-sand-50 hover:bg-sky-50 text-forest-light hover:text-sky-800 border border-sand-200 hover:border-sky-200 text-[11px] font-bold transition flex items-center justify-center gap-1.5">
+                    <span>${missionDriveStatus.driveUrl
+                      ? (state.lang === 'id' ? 'Edit Link Google Drive' : 'Edit Google Drive Link')
+                      : (state.lang === 'id' ? 'Isi Link Google Drive' : 'Add Google Drive Link')}</span>
+                  </button>
+                `) : ''}
               </div>
             </div>
           `;
@@ -8864,7 +8983,7 @@ function renderParentPhotoFeed(observations) {
     </div>
   `;
 
-  feed.innerHTML = verifiedBannerHtml + paidMissionSectionHtml;
+  feed.innerHTML = holidaySectionEl ? missionSectionHtml : (holidayProgramsHtml + missionSectionHtml);
 
   feed.querySelectorAll('[data-parent-photo]').forEach(button => {
     button.addEventListener('click', () => {
@@ -10471,115 +10590,35 @@ function renderStudentReportContent() {
             ${lang === 'id' ? 'DOKUMENTASI MOMEN PEMBELAJARAN' : 'LEARNING MOMENT DOCUMENTATION'}
           </div>
 
-          <!-- Documentation Photos Grid -->
+          <!-- Documentation Drive Links Grid -->
           <div class="mt-2">
-            ${(isParent && !hasPhotoAccess) ? `
-              <!-- Warning 14 Hari & Paket Rp 99rb (Parent Unpaid State) -->
-              <div class="mb-3.5 p-3.5 rounded-2xl bg-amber-50/90 border border-amber-300 text-slate-800 text-xs shadow-2xs">
-                <div class="flex items-center justify-between gap-2 flex-wrap">
-                  <div class="flex items-center gap-2">
-                    <span class="w-6 h-6 rounded-lg bg-amber-200 text-amber-900 flex items-center justify-center font-bold text-xs flex-shrink-0">
-                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                    </span>
-                    <span class="font-bold text-amber-950 text-xs sm:text-sm">
-                      ${lang === 'id' ? 'Arsip Foto Sementara (Masa Simpan 14 Hari)' : 'Temporary Photo Archive (14-Day Storage)'}
-                    </span>
-                  </div>
-                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 text-amber-950">
-                    ${lang === 'id' ? 'Paket Foto Rp 99.000 Belum Aktif' : 'Photo Package Rp 99,000 Unpaid'}
-                  </span>
-                </div>
-                <p class="text-amber-900 text-xs mt-1.5 leading-relaxed">
-                  ${lang === 'id'
-                    ? 'Foto kegiatan per misi dapat dibuka melalui tautan Google Drive resmi masing-masing misi di bawah. Berlangganan paket permanen Rp 99.000 untuk menampilkan galeri foto langsung di dokumen ini selamanya.'
-                    : 'Activity photos can be accessed via their respective Google Drive links below. Subscribe to the permanent Rp 99,000 package to view full photos directly in this document forever.'}
-                </p>
-              </div>
-            ` : `
-              <div class="flex items-center justify-between mb-3 p-2 rounded-xl ${state.showDocumentationPhotos ? 'bg-emerald-50/80 border border-emerald-200' : 'bg-amber-50/70 border border-amber-200'}">
-                <div class="flex items-center gap-1.5 text-xs ${state.showDocumentationPhotos ? 'text-emerald-900' : 'text-amber-900'} font-medium">
-                  <svg class="w-3.5 h-3.5 ${state.showDocumentationPhotos ? 'text-emerald-800' : 'text-amber-800'}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                  <span>${state.showDocumentationPhotos ? (lang === 'id' ? 'Tampilan foto dokumentasi aktif (ON).' : 'Documentation photos active (ON).') : (lang === 'id' ? 'Tampilan foto dinonaktifkan (mode hemat egress).' : 'Photos disabled (egress saver mode).')}</span>
-                </div>
-                <button type="button" onclick="toggleDocumentationPhotos()"
-                  class="px-2.5 py-1 rounded-full text-xs font-bold border transition flex items-center gap-1 shadow-2xs ${state.showDocumentationPhotos ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border-emerald-300' : 'bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-300'}">
-                  <span>${state.showDocumentationPhotos ? 'Foto: ON' : (lang === 'id' ? 'Foto: OFF (Hemat Egress)' : 'Photos: OFF (Egress Saver)')}</span>
-                </button>
-              </div>
-            `}
-
             ${photos && photos.length > 0 ? `
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                ${photos.map((item, idx) => {
-                  const missionDrive = item.driveUrl || student.drive_archive_url || 'https://drive.google.com';
-                  if (isParent && !hasPhotoAccess) {
-                    return `
-                      <div class="rounded-xl border border-sand-300 p-3 bg-white flex flex-col justify-between hover:shadow-xs transition">
-                        <div>
-                          <div class="w-full h-32 rounded-lg bg-sand-100 border border-sand-200 flex flex-col items-center justify-center p-3 text-center">
-                            <div class="w-8 h-8 rounded-full bg-sky-100 text-sky-800 flex items-center justify-center mb-1.5 shadow-2xs">
-                              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
-                            </div>
-                            <span class="text-xs font-bold text-slate-800">${lang === 'id' ? 'Dokumentasi Drive' : 'Cloud Documentation'}</span>
-                            <span class="text-[10px] text-slate-500 mt-0.5">${lang === 'id' ? 'Tersimpan di Google Drive' : 'Saved on Google Drive'}</span>
-                          </div>
-                          <span class="block text-xs font-bold text-slate-900 mt-2 line-clamp-1" title="${escapeHTML(item.title || '')}">${escapeHTML(item.title || (lang === 'id' ? 'Momen Pembelajaran' : 'Learning Moment'))}</span>
-                          <span class="block text-[10px] text-slate-500 mt-0.5">${escapeHTML(item.date || '')}</span>
-                          <p class="text-[11px] text-slate-700 mt-1 leading-snug line-clamp-2">
-                            ${escapeHTML(item.caption || '')}
-                          </p>
-                        </div>
-                        <div class="mt-2.5 pt-2 border-t border-slate-200">
-                          ${renderMissionDriveActionHtml(item.driveStatus || { isExpired: false, driveUrl: missionDrive }, lang, false)}
-                        </div>
-                      </div>
-                    `;
-                  }
-
+                ${photos.map((item) => {
+                  const missionDrive = item.driveUrl || student.drive_archive_url || '';
                   return `
-                    <div class="rounded-xl border border-[#1E3A8A]/30 p-2.5 bg-slate-50/50 flex flex-col justify-between hover:shadow-md transition cursor-pointer"
-                      onclick="${item.url ? `handleReportPhotoClick(${idx})` : `toggleDocumentationPhotos(true)`}">
+                    <div class="rounded-xl border border-sand-300 p-3 bg-white flex flex-col justify-between hover:shadow-xs transition">
                       <div>
-                        <div class="w-full h-36 rounded-lg ${item.url ? 'bg-sand-100 border border-slate-200 overflow-hidden relative' : 'bg-amber-50/80 border border-amber-200/90 flex flex-col items-center justify-center p-2 text-center'}">
-                          ${item.url ? `
-                            <img src="${escapeHTML(item.url)}" alt="${escapeHTML(item.title || 'Foto Observasi')}"
-                              class="w-full h-full object-cover hover:scale-105 transition duration-300"
-                              loading="lazy"
-                              onerror="handleObservationPhotoError(this, '${escapeHTML(item.photoPath || '')}')">
-                          ` : `
-                            <div class="w-8 h-8 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center mx-auto mb-1">
-                              <svg class="w-4 h-4 text-amber-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                            </div>
-                            <span class="text-xs font-bold text-amber-900">${lang === 'id' ? 'Foto Dokumentasi' : 'Documentation Photo'}</span>
-                            <span class="text-[10px] bg-amber-200/80 text-amber-900 px-2 py-0.5 rounded-full font-semibold mt-1">${lang === 'id' ? 'Mode Hemat Egress: OFF' : 'Egress Saver: OFF'}</span>
-                            <span class="text-[10px] text-amber-700 underline font-semibold mt-1">${lang === 'id' ? 'Klik Aktifkan Foto' : 'Click to Enable'}</span>
-                          `}
-                        </div>
-                        <span class="block text-xs font-bold text-slate-900 mt-2">${escapeHTML(item.title || 'Momen Pembelajaran')}</span>
+                        <span class="block text-xs font-bold text-slate-900 line-clamp-1" title="${escapeHTML(item.title || '')}">${escapeHTML(item.title || (lang === 'id' ? 'Momen Pembelajaran' : 'Learning Moment'))}</span>
                         <span class="block text-[10px] text-slate-500 mt-0.5">${escapeHTML(item.date || '')}</span>
                         <p class="text-[11px] text-slate-700 mt-1.5 leading-snug line-clamp-2">
                           ${escapeHTML(item.caption || '')}
                         </p>
                       </div>
-                      ${(item.driveUrl || item.driveStatus?.isExpired) ? `
-                        <div class="mt-2 pt-1.5 border-t border-slate-200 flex justify-end">
-                          ${renderMissionDriveActionHtml(item.driveStatus || { isExpired: false, driveUrl: item.driveUrl }, lang, true)}
-                        </div>
-                      ` : ''}
+                      <div class="mt-2.5 pt-2 border-t border-slate-200">
+                        ${renderMissionDriveActionHtml(item.driveStatus || { isExpired: false, driveUrl: missionDrive }, lang, false)}
+                      </div>
                     </div>
                   `;
                 }).join('')}
               </div>
             ` : `
               <div class="py-8 px-4 text-center bg-sand-50/60 rounded-xl border border-dashed border-[#1E3A8A]/30">
-                <div class="w-10 h-10 rounded-full bg-sand-200 text-slate-600 flex items-center justify-center mx-auto mb-2">
-                  <svg class="w-5 h-5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                </div>
                 <p class="text-xs font-bold text-slate-800">
-                  ${lang === 'id' ? 'Belum Ada Foto Observasi yang Diunggah' : 'No Observation Photos Uploaded Yet'}
+                  ${lang === 'id' ? 'Belum Ada Dokumentasi Observasi' : 'No Observation Documentation Yet'}
                 </p>
                 <p class="text-[11px] text-slate-600 mt-0.5">
-                  ${lang === 'id' ? 'Foto dokumentasi observasi siswa akan otomatis tersinkronisasi di sini saat tutor menambahkan foto pada menu Observasi &amp; Ceklis.' : 'Student observation documentation photos will automatically sync here once uploaded in the Observations menu.'}
+                  ${lang === 'id' ? 'Tautan Google Drive dokumentasi observasi siswa akan muncul di sini setelah dicatat oleh tutor.' : 'Student observation Google Drive links will appear here once recorded by the tutor.'}
                 </p>
               </div>
             `}
@@ -10778,115 +10817,35 @@ function renderStudentReportContent() {
           </div>
         </div>
 
-        <!-- Documentation Photos Grid -->
+        <!-- Documentation Drive Links Grid -->
         <div class="mt-2">
-          ${(isParent && !hasPhotoAccess) ? `
-            <!-- Warning 14 Hari & Paket Rp 99rb (Parent Unpaid State) -->
-            <div class="mb-3.5 p-3.5 rounded-2xl bg-amber-50/90 border border-amber-300 text-forest text-xs shadow-2xs">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div class="flex items-center gap-2">
-                  <span class="w-6 h-6 rounded-lg bg-amber-200 text-amber-900 flex items-center justify-center font-bold text-xs flex-shrink-0">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                  </span>
-                  <span class="font-bold text-amber-950 text-xs sm:text-sm">
-                    ${lang === 'id' ? 'Arsip Foto Sementara (Masa Simpan 14 Hari)' : 'Temporary Photo Archive (14-Day Storage)'}
-                  </span>
-                </div>
-                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 text-amber-950">
-                  ${lang === 'id' ? 'Paket Foto Rp 99.000 Belum Aktif' : 'Photo Package Rp 99,000 Unpaid'}
-                </span>
-              </div>
-              <p class="text-amber-900 text-xs mt-1.5 leading-relaxed">
-                ${lang === 'id'
-                  ? 'Foto kegiatan per misi dapat dibuka melalui tautan Google Drive resmi masing-masing misi di bawah. Berlangganan paket permanen Rp 99.000 untuk menampilkan foto penuh di dokumen ini selamanya.'
-                  : 'Activity photos can be accessed via their respective Google Drive links below. Subscribe to the permanent Rp 99,000 package to view full photos directly in this document forever.'}
-              </p>
-            </div>
-          ` : `
-            <div class="flex items-center justify-between mb-3 p-2 rounded-xl ${state.showDocumentationPhotos ? 'bg-emerald-50/80 border border-emerald-200' : 'bg-amber-50/70 border border-amber-200'}">
-              <div class="flex items-center gap-1.5 text-xs ${state.showDocumentationPhotos ? 'text-emerald-900' : 'text-amber-900'} font-medium">
-                <svg class="w-3.5 h-3.5 ${state.showDocumentationPhotos ? 'text-emerald-800' : 'text-amber-800'}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                <span>${state.showDocumentationPhotos ? (lang === 'id' ? 'Tampilan foto dokumentasi aktif (ON).' : 'Documentation photos active (ON).') : (lang === 'id' ? 'Tampilan foto dinonaktifkan (mode hemat egress).' : 'Photos disabled (egress saver mode).')}</span>
-              </div>
-              <button type="button" onclick="toggleDocumentationPhotos()"
-                class="px-2.5 py-1 rounded-full text-xs font-bold border transition flex items-center gap-1 shadow-2xs ${state.showDocumentationPhotos ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border-emerald-300' : 'bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-300'}">
-                <span>${state.showDocumentationPhotos ? 'Foto: ON' : (lang === 'id' ? 'Foto: OFF (Hemat Egress)' : 'Photos: OFF (Egress Saver)')}</span>
-              </button>
-            </div>
-          `}
-
           ${photos && photos.length > 0 ? `
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              ${photos.map((item, idx) => {
-                const missionDrive = item.driveUrl || student.drive_archive_url || 'https://drive.google.com';
-                if (isParent && !hasPhotoAccess) {
-                  return `
-                    <div class="rounded-xl border ${school.borderClass}/40 p-3 bg-white flex flex-col justify-between hover:shadow-xs transition">
-                      <div>
-                        <div class="w-full h-32 rounded-lg bg-sand-100 border border-sand-200 flex flex-col items-center justify-center p-3 text-center">
-                          <div class="w-8 h-8 rounded-full bg-sky-100 text-sky-800 flex items-center justify-center mb-1.5 shadow-2xs">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
-                          </div>
-                          <span class="text-xs font-bold text-forest">${lang === 'id' ? 'Dokumentasi Drive' : 'Cloud Documentation'}</span>
-                          <span class="text-[10px] text-forest-light mt-0.5">${lang === 'id' ? 'Tersimpan di Google Drive' : 'Saved on Google Drive'}</span>
-                        </div>
-                        <span class="block text-xs font-bold text-forest mt-2 line-clamp-1" title="${escapeHTML(item.title || '')}">${escapeHTML(item.title || (lang === 'id' ? 'Momen Pembelajaran' : 'Learning Moment'))}</span>
-                        <span class="block text-[10px] text-forest-light mt-0.5">${escapeHTML(item.date || '')}</span>
-                        <p class="text-[11px] text-forest-light mt-1 leading-snug line-clamp-2">
-                          ${escapeHTML(item.caption || '')}
-                        </p>
-                      </div>
-                      <div class="mt-2.5 pt-2 border-t border-sand-200">
-                        ${renderMissionDriveActionHtml(item.driveStatus || { isExpired: false, driveUrl: missionDrive }, lang, false)}
-                      </div>
-                    </div>
-                  `;
-                }
-
+              ${photos.map((item) => {
+                const missionDrive = item.driveUrl || student.drive_archive_url || '';
                 return `
-                  <div class="rounded-xl border ${school.borderClass}/40 p-2.5 bg-slate-50/50 flex flex-col justify-between hover:shadow-md transition cursor-pointer"
-                    onclick="${item.url ? `handleReportPhotoClick(${idx})` : `toggleDocumentationPhotos(true)`}">
+                  <div class="rounded-xl border ${school.borderClass}/40 p-3 bg-white flex flex-col justify-between hover:shadow-xs transition">
                     <div>
-                      <div class="w-full h-36 rounded-lg ${item.url ? 'bg-sand-100 border border-slate-200 overflow-hidden relative' : 'bg-amber-50/80 border border-amber-200/90 flex flex-col items-center justify-center p-2 text-center'}">
-                        ${item.url ? `
-                          <img src="${escapeHTML(item.url)}" alt="${escapeHTML(item.title || 'Foto Observasi')}"
-                            class="w-full h-full object-cover hover:scale-105 transition duration-300"
-                            loading="lazy"
-                            onerror="handleObservationPhotoError(this, '${escapeHTML(item.photoPath || '')}')">
-                        ` : `
-                          <div class="w-8 h-8 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center mx-auto mb-1">
-                            <svg class="w-4 h-4 text-amber-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                          </div>
-                          <span class="text-xs font-bold text-amber-900">${lang === 'id' ? 'Foto Dokumentasi' : 'Documentation Photo'}</span>
-                          <span class="text-[10px] bg-amber-200/80 text-amber-900 px-2 py-0.5 rounded-full font-semibold mt-1">${lang === 'id' ? 'Mode Hemat Egress: OFF' : 'Egress Saver: OFF'}</span>
-                          <span class="text-[10px] text-amber-700 underline font-semibold mt-1">${lang === 'id' ? 'Klik Aktifkan Foto' : 'Click to Enable'}</span>
-                        `}
-                      </div>
-                      <span class="block text-xs font-bold text-slate-900 mt-2">${escapeHTML(item.title || 'Momen Pembelajaran')}</span>
-                      <span class="block text-[10px] text-slate-500 mt-0.5">${escapeHTML(item.date || '')}</span>
-                      <p class="text-[11px] text-slate-700 mt-1.5 leading-snug line-clamp-2">
+                      <span class="block text-xs font-bold text-forest line-clamp-1" title="${escapeHTML(item.title || '')}">${escapeHTML(item.title || (lang === 'id' ? 'Momen Pembelajaran' : 'Learning Moment'))}</span>
+                      <span class="block text-[10px] text-forest-light mt-0.5">${escapeHTML(item.date || '')}</span>
+                      <p class="text-[11px] text-forest-light mt-1.5 leading-snug line-clamp-2">
                         ${escapeHTML(item.caption || '')}
                       </p>
                     </div>
-                    ${(item.driveUrl || item.driveStatus?.isExpired) ? `
-                      <div class="mt-2 pt-1.5 border-t border-sand-200 flex justify-end">
-                        ${renderMissionDriveActionHtml(item.driveStatus || { isExpired: false, driveUrl: item.driveUrl }, lang, true)}
-                      </div>
-                    ` : ''}
+                    <div class="mt-2.5 pt-2 border-t border-sand-200">
+                      ${renderMissionDriveActionHtml(item.driveStatus || { isExpired: false, driveUrl: missionDrive }, lang, false)}
+                    </div>
                   </div>
                 `;
               }).join('')}
             </div>
           ` : `
             <div class="py-8 px-4 text-center bg-sand-50/60 rounded-xl border border-dashed border-sand-300">
-              <div class="w-10 h-10 rounded-full bg-sand-200 text-forest flex items-center justify-center mx-auto mb-2">
-                <svg class="w-5 h-5 text-forest" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-              </div>
               <p class="text-xs font-bold text-forest">
-                ${lang === 'id' ? 'Belum Ada Foto Observasi yang Diunggah' : 'No Observation Photos Uploaded Yet'}
+                ${lang === 'id' ? 'Belum Ada Dokumentasi Observasi' : 'No Observation Documentation Yet'}
               </p>
               <p class="text-[11px] text-forest-light mt-0.5">
-                ${lang === 'id' ? 'Foto dokumentasi observasi siswa akan otomatis tersinkronisasi di sini saat tutor menambahkan foto pada menu Observasi &amp; Ceklis.' : 'Student observation documentation photos will automatically sync here once uploaded in the Observations menu.'}
+                ${lang === 'id' ? 'Tautan Google Drive dokumentasi observasi siswa akan muncul di sini setelah dicatat oleh tutor.' : 'Student observation Google Drive links will appear here once recorded by the tutor.'}
               </p>
             </div>
           `}
@@ -11704,6 +11663,7 @@ async function setActiveClass(classId) {
 
   renderClassSelector();
   if (state.currentView === "studentReport") renderStudentReport();
+  if (document.getElementById('parents-grid')) renderParents();
   applyDatabaseObservations();
   await Promise.all([loadScheduleFromSupabase(), loadObservationsFromSupabase()]);
   renderView();
@@ -12324,49 +12284,8 @@ function updatePhotoToggleUI() {
 }
 window.updatePhotoToggleUI = updatePhotoToggleUI;
 
-async function toggleDocumentationPhotos(forcedState) {
-  if (Date.now() - (window.__lastPhotoToggleTime || 0) < 150) return;
-  window.__lastPhotoToggleTime = Date.now();
-
-  if (typeof forcedState === 'boolean') {
-    state.showDocumentationPhotos = forcedState;
-  } else {
-    state.showDocumentationPhotos = !state.showDocumentationPhotos;
-  }
-
-  // 1. Immediately update UI labels, button states, and styling
-  updatePhotoToggleUI();
-
-  // 2. Synchronize local observations memory representation
-  applyDatabaseObservations();
-
-  // 3. Immediately re-render current view with zero lag
-  renderView();
-
-  // 4. Handle signing asynchronously
-  if (state.showDocumentationPhotos) {
-    showToast(
-      state.lang === 'id'
-        ? 'Tampilan foto diaktifkan (Foto: ON).'
-        : 'Observation photos enabled (Photos: ON).',
-      '✓'
-    );
-    if (typeof signObservationPhotos === 'function' && Array.isArray(state.databaseObservations) && state.databaseObservations.length > 0) {
-      signObservationPhotos(state.databaseObservations, true).then(() => {
-        applyDatabaseObservations();
-        renderView();
-      }).catch(err => {
-        console.warn('[Supabase] signObservationPhotos error on toggle:', err);
-      });
-    }
-  } else {
-    showToast(
-      state.lang === 'id'
-        ? 'Tampilan foto dinonaktifkan (Foto: OFF — Mode Hemat Egress).'
-        : 'Observation photos disabled (Photos: OFF — Egress Saver Mode).',
-      '✓'
-    );
-  }
+async function toggleDocumentationPhotos() {
+  state.showDocumentationPhotos = false;
 }
 window.toggleDocumentationPhotos = toggleDocumentationPhotos;
 
@@ -12456,21 +12375,32 @@ function applyDatabaseObservations() {
     student.needsAttention = !Number.isFinite(elapsed) || elapsed >= 7 * 86400000;
   });
 
-  const studentNames = new Map(state.allStudents.map(student => [student.id, student.name]));
-  state.observationsLog = state.databaseObservations.map(obs => ({
-    id: obs.id,
-    studentId: obs.student_id,
-    studentName: studentNames.get(obs.student_id) || (state.lang === 'id' ? 'Siswa' : 'Student'),
-    domain: 'science',
-    milestone: obs.milestone || (state.lang === 'id' ? 'Observasi perkembangan' : 'Development observation'),
-    level: obs.mastery_level || 'developing',
-    time: obs.created_at ? new Date(obs.created_at).toLocaleString(state.lang === 'id' ? 'id-ID' : 'en-US') : '—',
-    anecdote: obs.anecdote || '',
-    photoPath: obs.photo_path || '',
-    photoUrl: state.showDocumentationPhotos ? (obs.photo_signed_url || obs.photo_url || '') : '',
-    hasPhoto: Boolean(obs.photo_path || obs.photo_url || obs.photo_signed_url),
-    createdAt: obs.created_at,
-  }));
+  const localLinks = typeof getLocalObsDriveLinksMap === 'function' ? getLocalObsDriveLinksMap() : {};
+  const studentMap = new Map(state.allStudents.map(student => [student.id, student]));
+  state.observationsLog = state.databaseObservations.map(obs => {
+    const stu = studentMap.get(obs.student_id);
+    const localUrl = obs.id ? (localLinks[obs.id] || '') : '';
+    return {
+      id: obs.id,
+      studentId: obs.student_id,
+      studentName: stu?.name || (state.lang === 'id' ? 'Siswa' : 'Student'),
+      classId: stu?.class_id || stu?.classId || '',
+      className: stu?.className || '',
+      domain: 'science',
+      milestone: obs.milestone || (state.lang === 'id' ? 'Observasi perkembangan' : 'Development observation'),
+      level: obs.mastery_level || 'developing',
+      time: obs.created_at ? new Date(obs.created_at).toLocaleString(state.lang === 'id' ? 'id-ID' : 'en-US') : '—',
+      anecdote: obs.anecdote || '',
+      schedule_id: obs.schedule_id || null,
+      drive_photo_url: localUrl || obs.drive_photo_url || '',
+      drive_view_url: localUrl || obs.drive_view_url || '',
+      drive_url: obs.drive_url || '',
+      photoPath: '',
+      photoUrl: '',
+      hasPhoto: false,
+      createdAt: obs.created_at,
+    };
+  });
 }
 
 // Load all Supabase data (runs after login)
@@ -12624,14 +12554,13 @@ async function saveObservationToSupabase(obs) {
     return null;
   }
 
-  let uploadedPhotoPath = '';
-  let photoUploadInProgress = false;
   try {
     window.__lastObsSaveError = null;
     const resolvedScheduleId = (obs.scheduleId && String(obs.scheduleId).trim())
       ? String(obs.scheduleId).trim()
       : (obs.schedule_id && String(obs.schedule_id).trim() ? String(obs.schedule_id).trim() : null);
     const resolvedTutorId = await resolveTutorIdFromSchedule(resolvedScheduleId);
+    const cleanDriveUrl = String(obs.drivePhotoUrl || obs.drive_photo_url || obs.drive_view_url || '').trim() || null;
 
     const payload = {
       student_id: student.id,
@@ -12640,60 +12569,9 @@ async function saveObservationToSupabase(obs) {
       milestone: obs.milestone ? String(obs.milestone) : null,
       anecdote: obs.anecdote ? String(obs.anecdote) : '',
     };
-    if (obs.photoFile) {
-      let fileToUpload = obs.photoFile;
-      const isHeic = fileToUpload.type === 'image/heic' || fileToUpload.type === 'image/heif' || (fileToUpload.name || '').toLowerCase().endsWith('.heic') || (fileToUpload.name || '').toLowerCase().endsWith('.heif');
-      if (isHeic) {
-        fileToUpload = await ensureJpegCompatiblePhoto(fileToUpload);
-      }
-
-      const extensionByType = {
-        'image/jpeg': 'jpg',
-        'image/png': 'png',
-        'image/webp': 'webp',
-      };
-      let extension = extensionByType[fileToUpload.type];
-      if (!extension) {
-        const fname = (fileToUpload.name || '').toLowerCase();
-        if (fname.endsWith('.png')) extension = 'png';
-        else if (fname.endsWith('.webp')) extension = 'webp';
-        else extension = 'jpg';
-      }
-      if (fileToUpload.size > 8 * 1024 * 1024) {
-        throw new Error(state.lang === 'id' ? 'Ukuran foto melebihi batas 8 MB.' : 'Photo exceeds 8 MB size limit.');
-      }
-      uploadedPhotoPath = `${student.id}/${state.currentUser.id}/${crypto.randomUUID()}.${extension}`;
-      photoUploadInProgress = true;
-      const uploadContentType = extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : 'image/jpeg';
-      const { error: uploadError } = await sb.storage
-        .from('student-observation-photos')
-        .upload(uploadedPhotoPath, fileToUpload, {
-          contentType: uploadContentType,
-          upsert: false,
-        });
-      if (uploadError) throw uploadError;
-      photoUploadInProgress = false;
-      // Store original photo path separately for paid lifetime package (safe even after 14-day Drive link expires)
-      payload.photo_path = uploadedPhotoPath;
-      payload.original_photo_path = uploadedPhotoPath;
-      payload.has_original_photo = true;
-
-      // Auto-upload mission photo to Google Drive via Apps Script proxy endpoint
-      const driveResult = await uploadMissionPhotoToDrive({
-        file: fileToUpload,
-        student,
-        missionName: obs.milestone || 'STEM Mission',
-        date: new Date().toISOString().slice(0, 10),
-      });
-      if (driveResult) {
-        if (driveResult.drive_file_id) payload.drive_file_id = driveResult.drive_file_id;
-        if (driveResult.drive_view_url) {
-          payload.drive_view_url = driveResult.drive_view_url;
-          payload.drive_photo_url = driveResult.drive_view_url;
-        }
-        if (driveResult.drive_uploaded_at) payload.drive_uploaded_at = driveResult.drive_uploaded_at;
-        if (driveResult.drive_expires_at) payload.drive_expires_at = driveResult.drive_expires_at;
-      }
+    if (cleanDriveUrl) {
+      payload.drive_photo_url = cleanDriveUrl;
+      payload.drive_view_url = cleanDriveUrl;
     }
     let { data, error } = await sb.from('observations').insert([payload]).select().single();
 
@@ -12722,20 +12600,8 @@ async function saveObservationToSupabase(obs) {
   } catch (err) {
     window.__lastObsSaveError = err?.message || String(err);
     console.warn('[Supabase] INSERT observation error:', err);
-    let cleanupError = null;
-    if (uploadedPhotoPath) {
-      const { error } = await sb.storage
-        .from('student-observation-photos')
-        .remove([uploadedPhotoPath]);
-      cleanupError = error;
-      if (cleanupError) console.warn('[Supabase] uploaded observation photo cleanup failed:', cleanupError);
-    }
     showToast(
-      `${photoUploadInProgress
-        ? (state.lang === 'id' ? 'Gagal mengunggah foto observasi' : 'Could not upload the observation photo')
-        : (state.lang === 'id' ? 'Gagal menyimpan observasi ke database' : 'Could not save observation to the database')}: ${err.message || err}${cleanupError
-          ? `; ${state.lang === 'id' ? 'foto yang sudah diunggah belum terhapus' : 'the uploaded photo could not be removed'}: ${cleanupError.message}`
-          : ''}`,
+      `${state.lang === 'id' ? 'Gagal menyimpan observasi ke database' : 'Could not save observation to the database'}: ${err.message || err}`,
       '⚠️'
     );
     return null;

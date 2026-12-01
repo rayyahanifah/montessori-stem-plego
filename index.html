@@ -280,16 +280,6 @@
         <!-- Right Controls: Language Switcher, Role Badge, Logout -->
         <div class="flex items-center gap-2.5 sm:gap-3">
 
-          <!-- Photo Mode Toggle (Egress Saver) -->
-          <button type="button" id="btn-toggle-photo-mode"
-            title="Kontrol Tampilan Foto Dokumentasi (Hemat Egress Supabase)"
-            class="cursor-pointer px-3 py-1.5 rounded-full bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-900 border border-amber-300 text-xs font-bold transition flex items-center gap-1.5 shadow-2xs select-none">
-            <span id="photo-toggle-icon" class="flex items-center">
-              <svg class="w-3.5 h-3.5 text-amber-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-            </span>
-            <span id="photo-toggle-label" class="text-[11px] font-bold">Foto: OFF</span>
-          </button>
-
           <!-- Instant EN/ID Language Switcher Pill -->
           <div class="inline-flex rounded-full bg-sand-200 p-1 text-xs font-bold" role="group"
             aria-label="Language Switcher">
@@ -861,16 +851,30 @@
                   Terkini</h2>
               </div>
               <div class="flex items-center gap-2">
-                <button type="button" id="btn-obs-photo-toggle"
-                  title="Klik untuk mengaktifkan/menonaktifkan tampilan foto observasi"
-                  class="cursor-pointer px-3 py-1 rounded-full text-xs font-bold border transition flex items-center gap-1.5 shadow-2xs bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-900 border-amber-300 select-none">
-                  <span id="obs-photo-toggle-icon" class="flex items-center">
-                    <svg class="w-3.5 h-3.5 text-amber-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                  </span>
-                  <span id="obs-photo-toggle-text">Foto: OFF</span>
-                </button>
                 <span class="observation-source-badge" data-i18n="obs.liveSynced">Tersinkron dengan database</span>
               </div>
+            </div>
+            <div id="obs-feed-toolbar" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mb-3">
+              <input type="search" id="obs-feed-search"
+                oninput="handleObsFeedFilterChange()"
+                placeholder="Cari siswa, misi, atau kelas..."
+                class="w-full text-xs px-3 py-2 rounded-xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-forest">
+              <select id="obs-feed-class-filter" onchange="handleObsFeedFilterChange()"
+                class="w-full text-xs px-3 py-2 rounded-xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-forest">
+                <option value="">Semua Kelas</option>
+              </select>
+              <select id="obs-feed-drive-filter" onchange="handleObsFeedFilterChange()"
+                class="w-full text-xs px-3 py-2 rounded-xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-forest">
+                <option value="all">Semua Status Drive</option>
+                <option value="missing">Belum Ada Link Drive</option>
+                <option value="linked">Sudah Ada Link Drive</option>
+              </select>
+              <select id="obs-feed-sort" onchange="handleObsFeedFilterChange()"
+                class="w-full text-xs px-3 py-2 rounded-xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-forest">
+                <option value="newest">Urutkan: Terbaru</option>
+                <option value="student_asc">Urutkan: Nama Siswa (A-Z)</option>
+                <option value="missing_first">Urutkan: Belum Ada Drive Dulu</option>
+              </select>
             </div>
             <div class="observation-feed-list" id="observation-feed"></div>
           </div>
@@ -992,7 +996,9 @@
               </article>
             </div>
 
-            <article class="parent-report-card">
+            <section id="parent-holiday-programs-section" aria-label="Plego Holiday Programs"></section>
+
+            <article class="parent-report-card parent-documentation-card bg-sand-50/40">
               <div class="parent-card-heading">
                 <span class="parent-card-icon is-moments" aria-hidden="true">
                   <svg class="w-5 h-5 text-amber-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
@@ -1632,40 +1638,12 @@
               class="w-full text-xs p-3 rounded-2xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-forest"></textarea>
           </div>
 
-          <div id="obs-photo-dropzone"
-            class="relative p-4 rounded-2xl bg-sand-100/70 border-2 border-dashed border-sand-300 hover:border-sage transition cursor-pointer text-center group">
-            <input type="file" id="obs-photo-file"
-              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
-              class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" aria-describedby="obs-photo-help">
-
-            <div id="obs-photo-empty-state" class="flex flex-col items-center justify-center py-2 pointer-events-none">
-              <span
-                class="w-10 h-10 rounded-2xl bg-cream border border-sand-300 flex items-center justify-center text-lg mb-2 shadow-2xs group-hover:scale-110 transition">📷</span>
-              <span class="font-bold text-forest text-xs block" data-i18n="obsModal.attachPhoto">Pilih Foto atau Tarik
-                &amp; Lepas (Drag &amp; Drop) di Sini</span>
-              <span id="obs-photo-help" class="mt-1 block text-[10px] text-forest-light"
-                data-i18n="obsModal.photoHelp">JPG, PNG, WebP, atau HEIC, maksimal 8 MB. Foto disimpan privat.</span>
-            </div>
-
-            <div id="obs-photo-preview-state"
-              class="hidden flex items-center justify-between gap-3 p-2 bg-cream rounded-xl border border-sand-200">
-              <div class="flex items-center gap-2.5 overflow-hidden">
-                <div
-                  class="w-12 h-12 rounded-lg bg-sand-200 border border-sand-300 overflow-hidden flex-shrink-0 flex items-center justify-center">
-                  <img id="obs-photo-preview-img" src="" alt="Preview" class="w-full h-full object-cover hidden">
-                  <span id="obs-photo-preview-icon" class="text-xl">📸</span>
-                </div>
-                <div class="text-left overflow-hidden">
-                  <p id="obs-photo-file-name" class="font-bold text-forest text-xs truncate max-w-[220px] sm:max-w-xs">
-                    file.heic</p>
-                  <p id="obs-photo-file-size" class="text-[10px] text-forest-light">1.2 MB</p>
-                </div>
-              </div>
-              <button type="button" id="btn-remove-obs-photo" onclick="removeObsPhoto(event)"
-                class="relative z-20 px-2.5 py-1 text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg transition">
-                Hapus
-              </button>
-            </div>
+          <div>
+            <label for="obs-drive-url-input" class="block font-bold text-forest mb-1" data-i18n="obsModal.driveLinkLabel">Link Google Drive Dokumentasi (Opsional):</label>
+            <input type="url" id="obs-drive-url-input"
+              placeholder="https://drive.google.com/drive/folders/... atau https://drive.google.com/file/d/..."
+              class="w-full text-xs p-3 rounded-2xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-forest">
+            <p class="mt-1 text-[10px] text-forest-light" data-i18n="obsModal.driveLinkHelp">Tempelkan link file atau folder Google Drive dokumentasi misi ini sebelum disimpan.</p>
           </div>
         </div>
 
@@ -2381,15 +2359,6 @@
           </p>
         </div>
 
-        <!-- Status Paket Akses Foto Dokumentasi (Rp 99.000) -->
-        <div class="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80 space-y-1.5">
-          <div class="flex items-center justify-between">
-            <label for="edit-parent-photo-access" class="font-bold text-amber-950 text-xs">Paket Akses Foto Permanen (Rp 99.000):</label>
-            <input type="checkbox" id="edit-parent-photo-access" class="w-4 h-4 text-emerald-600 rounded border-amber-300 focus:ring-emerald-500">
-          </div>
-          <p class="text-[10px] text-amber-800 leading-relaxed">Centang jika orang tua/siswa telah membayar paket akses foto dokumentasi selamanya.</p>
-        </div>
-
         <!-- Link Google Drive Dokumentasi -->
         <div>
           <label for="edit-parent-drive-url" class="block font-bold mb-1 text-forest">Link Google Drive Arsip Dokumentasi:</label>
@@ -2660,6 +2629,54 @@
       class="bg-forest text-cream px-5 py-3 rounded-2xl shadow-float flex items-center gap-3 border border-sand-300 text-xs font-bold">
       <span class="text-base" id="toast-icon">✨</span>
       <span id="toast-msg">Perubahan tersimpan!</span>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: HOLIDAY PROGRAM DETAIL (Parent LMS) ================= -->
+  <div id="modal-holiday-program"
+    class="fixed inset-0 z-50 bg-forest/45 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div
+      class="bg-cream rounded-3xl max-w-lg w-full border border-sand-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200 flex flex-col max-h-[90vh]">
+      <div class="p-5 sm:p-6 border-b border-sand-200 flex items-start justify-between gap-3 bg-white">
+        <div class="min-w-0">
+          <span id="holiday-modal-badge"
+            class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sand-200 text-forest mb-1.5">
+            Holiday Program
+          </span>
+          <h3 id="holiday-modal-title" class="font-heading font-bold text-lg text-forest leading-snug"></h3>
+          <p id="holiday-modal-price" class="text-sm font-extrabold text-sage mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeModal('modal-holiday-program')"
+          class="w-8 h-8 rounded-full bg-sand-100 hover:bg-sand-200 flex items-center justify-center text-forest transition flex-shrink-0"
+          aria-label="Close">✕</button>
+      </div>
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-4 text-xs sm:text-sm text-forest">
+        <div id="holiday-modal-confirmed-banner"
+          class="hidden rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-emerald-900 text-xs">
+        </div>
+        <p id="holiday-modal-desc" class="text-forest-light leading-relaxed"></p>
+        <div>
+          <h4 id="holiday-modal-benefits-title" class="font-heading font-bold text-forest text-xs uppercase tracking-wider mb-2"></h4>
+          <ul id="holiday-modal-benefits" class="space-y-1.5 text-xs text-forest-light"></ul>
+        </div>
+        <div class="rounded-2xl border border-sand-200 bg-sand-50 p-3.5 space-y-1.5">
+          <h4 id="holiday-modal-lynk-title" class="font-heading font-bold text-forest text-xs"></h4>
+          <p id="holiday-modal-lynk-desc" class="text-xs text-forest-light leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="p-4 px-6 border-t border-sand-200 bg-sand-50 flex items-center justify-between gap-3">
+        <button type="button" onclick="closeModal('modal-holiday-program')" id="holiday-modal-close-btn"
+          class="px-4 py-2 rounded-xl border border-sand-300 bg-white hover:bg-sand-100 text-xs font-bold text-forest transition">
+          Tutup
+        </button>
+        <a id="holiday-modal-cta-link" href="#" target="_blank" rel="noopener noreferrer"
+          class="hidden px-4 py-2 rounded-xl bg-sage hover:bg-forest text-white text-xs font-bold shadow-2xs transition">
+        </a>
+        <button type="button" id="holiday-modal-cta-pending" onclick="closeModal('modal-holiday-program')"
+          class="px-4 py-2 rounded-xl bg-sage hover:bg-forest text-white text-xs font-bold shadow-2xs transition">
+          Mengerti, Lanjutkan
+        </button>
+      </div>
     </div>
   </div>
 
