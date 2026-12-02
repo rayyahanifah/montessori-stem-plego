@@ -2199,15 +2199,21 @@ function isMissionObservedForStudent(mission, studentObsList) {
     'sumbawa', 'buleleng', 'rebo', 'bima', 'dompu', 'sikka', 'tabuk', 'lovin', 'kelimutu'
   ];
 
+  // 1a. Exact schedule/session ID match across all observations first
+  if (mSchedIds.size > 0) {
+    const exactScheduleObs = studentObsList.find(obs => {
+      const obsSchedId = String(obs.schedule_id || obs.scheduleId || '').toLowerCase();
+      return obsSchedId && mSchedIds.has(obsSchedId);
+    });
+    if (exactScheduleObs) {
+      return { isObserved: true, observation: exactScheduleObs };
+    }
+  }
+
   for (const obs of studentObsList) {
-    // 1. Direct ID matches
+    // 1b. Curriculum unit ID match
     const obsUnitId = String(obs.curriculum_unit_id || obs.unit_id || obs.activity_id || obs.mission_id || '').toLowerCase();
     if (obsUnitId && mUnitIds.has(obsUnitId)) {
-      return { isObserved: true, observation: obs };
-    }
-
-    const obsSchedId = String(obs.schedule_id || obs.scheduleId || '').toLowerCase();
-    if (obsSchedId && mSchedIds.has(obsSchedId)) {
       return { isObserved: true, observation: obs };
     }
 
@@ -4323,8 +4329,16 @@ function switchObservationViewMode(mode) {
 window.switchObservationViewMode = switchObservationViewMode;
 
 function getObsTableMissionsForFilters(classId, scheduleId, materialFilter) {
+  const classObj = classId ? (state.classes || []).find(c => String(c.id) === String(classId)) : null;
+  const classNameLower = String(classObj?.name || '').trim().toLowerCase();
+
   const schedulesForClass = (state.scheduleItems || [])
-    .filter(item => !classId || String(item.classId || '') === String(classId))
+    .filter(item => {
+      if (!classId) return true;
+      if (item.classId) return String(item.classId) === String(classId);
+      if (classNameLower) return String(item.className || '').trim().toLowerCase() === classNameLower;
+      return false;
+    })
     .slice()
     .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
 
@@ -12444,6 +12458,15 @@ async function setActiveClass(classId) {
       }
     }
   }
+
+  // Sync Observation Table & Feed class filters with active Class view
+  if (!state.obsTableFilter) {
+    state.obsTableFilter = { classId: '', scheduleId: '', material: '', missionKey: '', templateText: '' };
+  }
+  state.obsTableFilter.classId = state.activeClassId || '';
+  state.obsTableFilter.scheduleId = '';
+  state.obsTableFilter.missionKey = '';
+  state.obsFeedClassFilter = state.activeClassId || '';
 
   renderClassSelector();
   if (state.currentView === "studentReport") renderStudentReport();
