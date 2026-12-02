@@ -38,3 +38,19 @@ CREATE POLICY "Allow update ai summary on students"
     WITH CHECK (true);
 
 COMMIT;
+Tolong samakan perilaku status kehadiran selain Hadir pada mode Tabel ("Per Misi / Per Pertemuan") di Observation & Checklist agar sama persis dengan yang sudah berjalan pada mode Observasi Per Anak di aplikasi PLEGO (`stem.plego.co.id` / `plego-stem.vercel.app`). PENTING: Jangan mengubah fitur, menu, atau bagian lain di luar yang disebutkan.
+
+1. Auto-Fill Catatan Saat Status Sakit / Izin / Alpa di Tabel:
+   - Ketika pada sebuah baris anak di tabel dipilih status kehadiran selain Hadir (yaitu Sakit/Sick, Izin/Excused, atau Alpa/Absent), otomatis isi kolom catatan observasi pada baris tersebut dengan format yang sama seperti pada mode Per Anak:
+     - Sakit: "[Sakit] <Nama Lengkap Anak> tidak dapat mengikuti sesi misi ini karena sakit."
+     - Izin: "[Izin] <Nama Lengkap Anak> tidak dapat mengikuti sesi misi ini karena izin."
+     - Alpa: "[Alpa] <Nama Lengkap Anak> tidak dapat mengikuti sesi misi ini karena alpa."
+   - Tetap izinkan tutor/admin mengedit teks tersebut secara manual jika ingin menambahkan detail.
+
+2. Saat Diubah Kembali ke Hadir (Present):
+   - Jika baris yang sebelumnya berstatus Sakit/Izin/Alpa diubah kembali menjadi Hadir, hapus/reset teks otomatis ketidakhadiran tersebut agar tidak tertinggal pada catatan observasi saat anak hadir.
+
+3. Penyimpanan & Integrasi:
+   - Pastikan status kehadiran dan catatan observasi tersimpan dengan benar ke Supabase saat disimpan, tanpa mengganggu link Google Drive atau fitur lainnya.
+
+Pastikan seluruh fitur dan bagian lain pada aplikasi tetap utuh dan tidak ikut berubah.

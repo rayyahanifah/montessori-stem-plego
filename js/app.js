@@ -1962,19 +1962,19 @@ function updateCurriculumFormLanguage() {
 function isScheduleMatchingStudent(schedule, student) {
   if (!schedule || !student) return false;
 
-  // 1. Direct class ID match (highest priority)
-  if (schedule.classId && student.classId && schedule.classId === student.classId) {
-    return true;
+  // 1. Direct class ID match (strict when both classIds are present)
+  if (schedule.classId && student.classId) {
+    return String(schedule.classId) === String(student.classId);
   }
 
-  // 2. Class name exact match
+  // 2. Class name exact match (strict when both classNames are present)
   const schedClassName = String(schedule.className || '').trim().toLowerCase();
   const studentClassName = String(student.className || '').trim().toLowerCase();
-  if (schedClassName && studentClassName && schedClassName !== '—' && schedClassName === studentClassName) {
-    return true;
+  if (schedClassName && studentClassName && schedClassName !== '—' && studentClassName !== '—') {
+    return schedClassName === studentClassName;
   }
 
-  // 3. Match through student school key and schedule class school
+  // 3. Fallback only when classId/className is missing: match through school key
   const studentSchoolKey = getStudentSchoolKey(student);
   if (studentSchoolKey && studentSchoolKey !== 'other') {
     const schedClassObj = (state.classes || []).find(c => c.id === schedule.classId);
@@ -1990,13 +1990,13 @@ function isScheduleMatchingStudent(schedule, student) {
       return true;
     }
 
-    // Keyword matching on schedule.className for this school
+    // Keyword matching on schedule.className for this school (exclude color words to prevent cross-school collisions)
     const schoolKeywords = {
-      azhari: ['azhari', 'rasuna', 'yellow'],
-      masa_kecil: ['masa kecil', 'green'],
-      miftahul_ulum: ['miftahul', 'miftahul ulum', 'mi'],
-      early_step: ['early step', 'tk b', 'tk-b'],
-      citra_alam: ['citra alam', 'red']
+      azhari: ['azhari', 'rasuna'],
+      masa_kecil: ['masa kecil'],
+      miftahul_ulum: ['miftahul', 'miftahul ulum'],
+      early_step: ['early step'],
+      citra_alam: ['citra alam']
     };
     const kws = schoolKeywords[studentSchoolKey] || [studentSchoolKey];
     if (kws.some(kw => schedClassName.includes(kw))) {
@@ -2372,6 +2372,10 @@ function navigateTo(viewName) {
 
 function renderView() {
   if (typeof updatePhotoToggleUI === 'function') updatePhotoToggleUI();
+  if (typeof syncObsViewModeUI === 'function') syncObsViewModeUI();
+  if (state.obsViewMode === 'per_mission' && typeof renderObsTableView === 'function') {
+    renderObsTableView();
+  }
   switch (state.currentView) {
     case 'dashboard': renderDashboard(); break;
     case 'curriculum': renderCurriculum(); break;
@@ -3293,8 +3297,20 @@ function renderPlanner() {
     yearSelect.value = String(activeDate.getFullYear());
   }
 
-  // Filter schedule items based on quick filter (Global vs My Schedule)
+  // Filter schedule items by active Class view and quick filter (Global vs My Schedule)
+  const activeClassObj = state.activeClassId
+    ? (state.classes || []).find(c => String(c.id) === String(state.activeClassId))
+    : null;
+  const activeClassNameLower = String(activeClassObj?.name || '').trim().toLowerCase();
+
   const displayedScheduleItems = (state.scheduleItems || []).filter(item => {
+    if (state.activeClassId) {
+      if (item.classId) {
+        if (String(item.classId) !== String(state.activeClassId)) return false;
+      } else if (activeClassNameLower) {
+        if (String(item.className || '').trim().toLowerCase() !== activeClassNameLower) return false;
+      }
+    }
     if (state.plannerFilter === 'mine') {
       return isScheduleItemForCurrentUser(item);
     }
@@ -3911,6 +3927,10 @@ function renderObservations() {
     renderObservationsAttendanceRing(feedObservations);
   }
   if (typeof updatePhotoToggleUI === 'function') updatePhotoToggleUI();
+  if (typeof syncObsViewModeUI === 'function') syncObsViewModeUI();
+  if (state.obsViewMode === 'per_mission' && typeof renderObsTableView === 'function') {
+    renderObsTableView();
+  }
   document.getElementById('obs-roster-hint').textContent = state.lang === 'id'
     ? 'Pilih anak untuk menambahkan catatan perkembangan.'
     : 'Choose a child to add a developmental observation.';
@@ -4077,7 +4097,13 @@ function renderObservations() {
       return bTime - aTime;
     });
 
-  feed.innerHTML = state.databaseStatus.observations ? (displayedFeedObservations.length ? displayedFeedObservations.map(obs => {
+  const OBS_FEED_COLLAPSED_LIMIT = 5;
+  const hasMoreFeed = displayedFeedObservations.length > OBS_FEED_COLLAPSED_LIMIT;
+  const visibleFeedObservations = (hasMoreFeed && !state.obsFeedExpanded)
+    ? displayedFeedObservations.slice(0, OBS_FEED_COLLAPSED_LIMIT)
+    : displayedFeedObservations;
+
+  feed.innerHTML = state.databaseStatus.observations ? (visibleFeedObservations.length ? visibleFeedObservations.map(obs => {
     const dColor = getDomainColor(obs.domain);
     const canEdit = ['admin', 'teacher'].includes(state.currentUser?.role);
     const driveLink = getObsDriveLink(obs);
@@ -4148,7 +4174,30 @@ function renderObservations() {
         `;
   }).join('') : `<p class="observation-feed-empty">${state.lang === 'id' ? 'Belum ada catatan observasi yang sesuai filter.' : 'No matching observations found.'}</p>`)
     : `<p class="observation-feed-empty is-error">${state.lang === 'id' ? 'Data observasi belum dapat dimuat dari database.' : 'Could not load observations from the database.'}</p>`;
+
+  const showMoreWrap = document.getElementById('obs-feed-show-more-wrap');
+  if (showMoreWrap) {
+    if (state.databaseStatus.observations && hasMoreFeed) {
+      const remaining = displayedFeedObservations.length - OBS_FEED_COLLAPSED_LIMIT;
+      showMoreWrap.innerHTML = `
+        <button type="button" onclick="toggleObsFeedShowMore()"
+          class="px-4 py-2 rounded-full border border-sand-300 bg-sand-50 hover:bg-sand-100 text-forest font-bold text-xs transition shadow-2xs inline-flex items-center gap-1.5">
+          <span>${state.obsFeedExpanded
+            ? (state.lang === 'id' ? 'Show Less (Lipat Daftar)' : 'Show Less')
+            : (state.lang === 'id' ? `Show More (${remaining} lainnya)` : `Show More (${remaining} more)`)}</span>
+        </button>
+      `;
+    } else {
+      showMoreWrap.innerHTML = '';
+    }
+  }
 }
+
+function toggleObsFeedShowMore() {
+  state.obsFeedExpanded = !state.obsFeedExpanded;
+  renderObservations();
+}
+window.toggleObsFeedShowMore = toggleObsFeedShowMore;
 
 function handleObsFeedFilterChange() {
   state.obsFeedSearchQuery = document.getElementById('obs-feed-search')?.value || '';
@@ -4206,6 +4255,620 @@ async function saveInlineObsDriveLink(obsId) {
   showToast(state.lang === 'id' ? 'Link Google Drive berhasil disimpan di aplikasi.' : 'Google Drive link saved locally.', '✓');
 }
 window.saveInlineObsDriveLink = saveInlineObsDriveLink;
+
+// =====================================================================
+// MODE PER MISI / PER PERTEMUAN (TABEL OBSERVASI)
+// =====================================================================
+window.__obsTableRows = [];
+window.__obsTableMissions = [];
+
+function getStudentFirstName(student) {
+  const full = String(student?.name || student?.full_name || '').trim();
+  if (!full) return state.lang === 'id' ? 'Siswa' : 'Student';
+  return full.split(/\s+/)[0] || full;
+}
+
+function formatObsTableNoteFromTemplate(student, templateText) {
+  const firstName = getStudentFirstName(student);
+  const body = String(templateText || '').trim();
+  if (!body) return '';
+  if (body.toLowerCase().startsWith(`${firstName.toLowerCase()} `)) {
+    return body;
+  }
+  return `${firstName} ${body}`;
+}
+
+function syncObsViewModeUI() {
+  const isPerMission = state.obsViewMode === 'per_mission';
+  const btnStudent = document.getElementById('btn-obs-mode-per-student');
+  const btnMission = document.getElementById('btn-obs-mode-per-mission');
+  const panelStudent = document.getElementById('obs-per-student-panel');
+  const panelMission = document.getElementById('obs-per-mission-panel');
+  const hintEl = document.getElementById('obs-view-mode-hint');
+
+  if (btnStudent) {
+    btnStudent.textContent = state.lang === 'id' ? 'Mode Per Anak' : 'Per Child Mode';
+    btnStudent.className = !isPerMission
+      ? 'px-3.5 py-2 rounded-lg text-xs font-bold transition bg-sage text-white shadow-2xs'
+      : 'px-3.5 py-2 rounded-lg text-xs font-bold transition text-forest-light hover:text-forest';
+  }
+  if (btnMission) {
+    btnMission.textContent = state.lang === 'id' ? 'Mode Per Misi / Per Pertemuan (Tabel)' : 'Per Mission / Session (Table)';
+    btnMission.className = isPerMission
+      ? 'px-3.5 py-2 rounded-lg text-xs font-bold transition bg-sage text-white shadow-2xs'
+      : 'px-3.5 py-2 rounded-lg text-xs font-bold transition text-forest-light hover:text-forest';
+  }
+  if (hintEl) {
+    hintEl.textContent = state.lang === 'id'
+      ? 'Pilih siswa satu per satu atau isi serentak per misi dalam tampilan tabel.'
+      : 'Select children individually or record an entire mission in table view.';
+  }
+  if (panelStudent) panelStudent.classList.toggle('hidden', isPerMission);
+  if (panelMission) panelMission.classList.toggle('hidden', !isPerMission);
+}
+
+function switchObservationViewMode(mode) {
+  state.obsViewMode = mode === 'per_mission' ? 'per_mission' : 'per_student';
+  syncObsViewModeUI();
+  if (state.obsViewMode === 'per_mission') {
+    if (!state.obsTableFilter) {
+      state.obsTableFilter = { classId: '', scheduleId: '', material: '', missionKey: '', templateText: '' };
+    }
+    if (!state.obsTableFilter.classId) {
+      state.obsTableFilter.classId = state.activeClassId || state.classes?.[0]?.id || '';
+    }
+    renderObsTableView();
+  }
+}
+window.switchObservationViewMode = switchObservationViewMode;
+
+function getObsTableMissionsForFilters(classId, scheduleId, materialFilter) {
+  const schedulesForClass = (state.scheduleItems || [])
+    .filter(item => !classId || String(item.classId || '') === String(classId))
+    .slice()
+    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+
+  const candidateSchedules = scheduleId
+    ? schedulesForClass.filter(item => String(item.id) === String(scheduleId))
+    : schedulesForClass;
+
+  const seen = new Set();
+  const missions = [];
+
+  for (const sched of candidateSchedules) {
+    const unit = (state.curriculumData || []).find(u =>
+      (sched.curriculumUnitId && u.id === sched.curriculumUnitId) ||
+      (sched.actTitle && bText(u, 'title')?.trim().toLowerCase() === sched.actTitle.trim().toLowerCase())
+    );
+    const title = (unit ? bText(unit, 'title') : sched.actTitle) || '';
+    if (!title || title === '—') continue;
+
+    const domain = String(unit?.domain || sched.domain || 'science').toLowerCase();
+    if (materialFilter && domain !== materialFilter) continue;
+
+    const key = String(sched.id || sched.curriculumUnitId || title).trim();
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    missions.push({
+      key,
+      title,
+      title_id: unit?.title_id || sched.actTitle || title,
+      title_en: unit?.title_en || sched.actTitleEn || title,
+      domain,
+      date: sched.date || '',
+      scheduleId: sched.id || null,
+      curriculumUnitId: sched.curriculumUnitId || unit?.id || null,
+      id: unit?.id || sched.curriculumUnitId || sched.id,
+      _scheduleId: sched.id || null,
+      _curriculumUnitId: sched.curriculumUnitId || unit?.id || null,
+      _scheduledDate: sched.date || '',
+    });
+  }
+
+  // Fallback to curriculum units if no schedule exists yet for this class
+  if (!missions.length && !scheduleId) {
+    const classObj = (state.classes || []).find(c => String(c.id) === String(classId));
+    const schKey = classObj ? getStudentSchoolKey({ className: classObj.name, schoolId: classObj.school_id }) : 'other';
+    const isSD = classObj ? isPrimarySchool(schKey, { className: classObj.name }) : false;
+    const targetLevel = isSD ? 'level-1' : 'level-0';
+
+    (state.curriculumData || []).forEach(u => {
+      const domain = String(u.domain || 'science').toLowerCase();
+      if (materialFilter && domain !== materialFilter) return;
+      if (classObj && u.level && u.level !== targetLevel) return;
+      const title = bText(u, 'title') || u.title_id || '';
+      if (!title) return;
+      const key = String(u.id || title);
+      if (seen.has(key)) return;
+      seen.add(key);
+      missions.push({
+        key,
+        title,
+        title_id: u.title_id || title,
+        title_en: u.title_en || title,
+        domain,
+        date: '',
+        scheduleId: null,
+        curriculumUnitId: u.id || null,
+        id: u.id,
+        _scheduleId: null,
+        _curriculumUnitId: u.id || null,
+        _scheduledDate: '',
+      });
+    });
+  }
+
+  return missions;
+}
+
+function renderObsTableView() {
+  if (!state.obsTableFilter) {
+    state.obsTableFilter = { classId: state.activeClassId || '', scheduleId: '', material: '', missionKey: '', templateText: '' };
+  }
+  const f = state.obsTableFilter;
+  const isId = state.lang !== 'en';
+
+  const classSelect = document.getElementById('obs-table-class-select');
+  const missionSelect = document.getElementById('obs-table-mission-select');
+  const templateInput = document.getElementById('obs-table-template-input');
+
+  if (!classSelect || !missionSelect) return;
+
+  // 1. Classes dropdown
+  const classes = state.classes || [];
+  if (!f.classId && classes.length > 0) {
+    f.classId = state.activeClassId || classes[0].id;
+  }
+  classSelect.innerHTML = `<option value="">${isId ? 'Pilih Sekolah / Kelas...' : 'Select School / Class...'}</option>` +
+    classes.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name || c.id)}</option>`).join('');
+  classSelect.value = f.classId || '';
+
+  // 2. Unified Pertemuan & Misi dropdown (date displayed directly beside mission name)
+  const missions = getObsTableMissionsForFilters(f.classId, '', '');
+  window.__obsTableMissions = missions;
+  missionSelect.innerHTML = `<option value="">${isId ? 'Pilih Misi...' : 'Select Mission...'}</option>` +
+    missions.map((m, i) => {
+      let dateBadge = '';
+      if (m.date) {
+        const d = new Date(m.date);
+        const formatted = !Number.isNaN(d.getTime())
+          ? d.toLocaleDateString(isId ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })
+          : m.date;
+        dateBadge = ` · ${formatted}`;
+      }
+      return `<option value="${escapeHTML(m.key)}">Misi ${i + 1}: ${escapeHTML(m.title)}${escapeHTML(dateBadge)}</option>`;
+    }).join('');
+
+  if (f.missionKey && !missions.some(m => m.key === f.missionKey)) {
+    f.missionKey = '';
+  }
+  if (!f.missionKey && missions.length > 0) {
+    f.missionKey = missions[0].key;
+  }
+  missionSelect.value = f.missionKey || '';
+
+  if (templateInput && templateInput.value !== (f.templateText || '')) {
+    templateInput.value = f.templateText || '';
+  }
+
+  buildObsTableRows();
+  renderObsTableRows();
+}
+window.renderObsTableView = renderObsTableView;
+
+function handleObsTableFilterChange(changedField) {
+  if (!state.obsTableFilter) state.obsTableFilter = {};
+  if (changedField === 'class') {
+    state.obsTableFilter.classId = document.getElementById('obs-table-class-select')?.value || '';
+    state.obsTableFilter.scheduleId = '';
+    state.obsTableFilter.material = '';
+    state.obsTableFilter.missionKey = '';
+  } else if (changedField === 'mission') {
+    state.obsTableFilter.missionKey = document.getElementById('obs-table-mission-select')?.value || '';
+  }
+  renderObsTableView();
+}
+window.handleObsTableFilterChange = handleObsTableFilterChange;
+
+function buildObsTableRows() {
+  const f = state.obsTableFilter || {};
+  const selectedMission = (window.__obsTableMissions || []).find(m => m.key === f.missionKey) || null;
+  if (!f.classId || !selectedMission) {
+    window.__obsTableRows = [];
+    return;
+  }
+
+  const classStudents = (state.allStudents || [])
+    .filter(s => String(s.classId || '') === String(f.classId))
+    .slice()
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+
+  window.__obsTableRows = classStudents.map((student, idx) => {
+    const studentObsList = getStudentObservations(student);
+    const check = isMissionObservedForStudent(selectedMission, studentObsList);
+    const existingObs = check.observation || null;
+
+    let attendance = 'present';
+    if (existingObs?.mastery_level === 'not_observed' || existingObs?.anecdote) {
+      const anec = String(existingObs?.anecdote || '');
+      if (anec.includes('[Sakit]')) attendance = 'sick';
+      else if (anec.includes('[Izin]')) attendance = 'excused';
+      else if (anec.includes('[Alpa]') || anec.includes('[Tidak Hadir]')) attendance = 'absent';
+    }
+
+    const hasExistingAnecdote = Boolean(existingObs && String(existingObs.anecdote || '').trim());
+    const anecdote = hasExistingAnecdote
+      ? existingObs.anecdote
+      : formatObsTableNoteFromTemplate(student, f.templateText || '');
+
+    return {
+      idx,
+      student,
+      existingObsId: existingObs?.id || null,
+      attendance,
+      anecdote,
+      manualNoteEdited: hasExistingAnecdote,
+      driveUrl: existingObs ? (getMissionDriveUrl(existingObs) || '') : '',
+    };
+  });
+}
+
+function renderObsTableRows() {
+  const container = document.getElementById('obs-table-container');
+  const badgeEl = document.getElementById('obs-table-student-badge');
+  if (!container) return;
+
+  const isId = state.lang !== 'en';
+  const rows = window.__obsTableRows || [];
+  const f = state.obsTableFilter || {};
+  const selectedMission = (window.__obsTableMissions || []).find(m => m.key === f.missionKey) || null;
+
+  if (badgeEl) {
+    badgeEl.textContent = `${rows.length} ${isId ? 'Siswa' : 'Students'}`;
+  }
+
+  if (!f.classId || !selectedMission) {
+    container.innerHTML = `
+      <div class="p-8 text-center text-xs text-forest-light">
+        ${isId ? 'Pilih Sekolah/Kelas dan Misi di atas untuk menampilkan daftar siswa.' : 'Select a School/Class and Mission above to display students.'}
+      </div>
+    `;
+    return;
+  }
+
+  if (!rows.length) {
+    container.innerHTML = `
+      <div class="p-8 text-center text-xs text-forest-light">
+        ${isId ? 'Belum ada siswa terdaftar pada kelas yang dipilih.' : 'No students registered in the selected class.'}
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = `
+    <table class="w-full text-left border-collapse text-xs">
+      <thead>
+        <tr class="bg-sand-100/90 border-b border-sand-200 text-forest font-bold">
+          <th class="py-2.5 px-3 w-10">#</th>
+          <th class="py-2.5 px-3 min-w-[170px]">${isId ? 'Nama Siswa' : 'Student Name'}</th>
+          <th class="py-2.5 px-3 w-32">${isId ? 'Kehadiran' : 'Attendance'}</th>
+          <th class="py-2.5 px-3 min-w-[260px]">${isId ? 'Catatan Observasi' : 'Observation Note'}</th>
+          <th class="py-2.5 px-3 min-w-[220px]">${isId ? 'Link Google Drive (Opsional)' : 'Google Drive Link (Optional)'}</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-sand-200 bg-white">
+        ${rows.map((row, idx) => {
+          const isAbsent = row.attendance !== 'present';
+          const firstName = getStudentFirstName(row.student);
+          return `
+            <tr class="${isAbsent ? 'bg-amber-50/40' : 'hover:bg-sand-50/60'} transition">
+              <td class="py-2.5 px-3 text-forest-light font-semibold align-top">${idx + 1}</td>
+              <td class="py-2.5 px-3 align-top">
+                <div class="font-bold text-forest">${escapeHTML(row.student.name)}</div>
+                <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                  <span class="text-[10px] px-2 py-0.5 rounded-full bg-sand-100 text-forest-light border border-sand-200 font-semibold">
+                    ${escapeHTML(firstName)}
+                  </span>
+                  ${row.existingObsId
+                    ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold">${isId ? 'Tersimpan' : 'Saved'}</span>`
+                    : `<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200 font-semibold">${isId ? 'Baru' : 'New'}</span>`
+                  }
+                </div>
+              </td>
+              <td class="py-2.5 px-3 align-top">
+                <select onchange="handleObsTableRowAttendance(${idx}, this.value)"
+                  class="w-full text-xs px-2 py-1.5 rounded-lg border border-sand-300 bg-sand-50 font-semibold text-forest focus:outline-none focus:ring-2 focus:ring-sage">
+                  <option value="present" ${row.attendance === 'present' ? 'selected' : ''}>${isId ? 'Hadir' : 'Present'}</option>
+                  <option value="excused" ${row.attendance === 'excused' ? 'selected' : ''}>${isId ? 'Izin' : 'Excused'}</option>
+                  <option value="sick" ${row.attendance === 'sick' ? 'selected' : ''}>${isId ? 'Sakit' : 'Sick'}</option>
+                  <option value="absent" ${row.attendance === 'absent' ? 'selected' : ''}>${isId ? 'Alpa' : 'Absent'}</option>
+                </select>
+              </td>
+              <td class="py-2.5 px-3 align-top">
+                <textarea id="obs-table-note-${idx}" rows="2"
+                  oninput="handleObsTableRowNote(${idx}, this.value)"
+                  ${isAbsent ? 'disabled' : ''}
+                  placeholder="${escapeHTML(firstName)} ${isId ? 'sudah mampu...' : 'is able to...'}"
+                  class="w-full text-xs p-2 rounded-xl border border-sand-200 ${isAbsent ? 'bg-sand-100/80 opacity-60 cursor-not-allowed' : 'bg-sand-50/70 focus:bg-white'} focus:outline-none focus:ring-2 focus:ring-sage text-forest">${escapeHTML(row.anecdote || '')}</textarea>
+              </td>
+              <td class="py-2.5 px-3 align-top">
+                <input type="url" id="obs-table-drive-${idx}"
+                  value="${escapeHTML(row.driveUrl || '')}"
+                  oninput="handleObsTableRowDrive(${idx}, this.value)"
+                  ${isAbsent ? 'disabled' : ''}
+                  placeholder="https://drive.google.com/..."
+                  class="w-full text-xs px-2.5 py-2 rounded-xl border border-sand-200 bg-sand-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sage text-forest ${isAbsent ? 'opacity-50 cursor-not-allowed' : ''}">
+              </td>
+            </tr>
+          `;
+        }).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function handleObsTableTemplateInput(value) {
+  if (!state.obsTableFilter) state.obsTableFilter = {};
+  state.obsTableFilter.templateText = value;
+  applyObsTableTemplate(false, value);
+}
+window.handleObsTableTemplateInput = handleObsTableTemplateInput;
+
+function applyObsTableTemplate(forceAll = false, explicitTpl = undefined) {
+  const inputVal = document.getElementById('obs-table-template-input')?.value;
+  const tpl = explicitTpl !== undefined
+    ? explicitTpl
+    : (inputVal !== undefined && inputVal !== '' ? inputVal : (state.obsTableFilter?.templateText ?? ''));
+  if (!state.obsTableFilter) state.obsTableFilter = {};
+  state.obsTableFilter.templateText = tpl;
+
+  (window.__obsTableRows || []).forEach((row, idx) => {
+    if (row.attendance !== 'present') return;
+    if (forceAll || !row.manualNoteEdited) {
+      row.anecdote = formatObsTableNoteFromTemplate(row.student, tpl);
+      if (forceAll) row.manualNoteEdited = false;
+      const noteEl = document.getElementById(`obs-table-note-${idx}`);
+      if (noteEl) noteEl.value = row.anecdote;
+    }
+  });
+}
+window.applyObsTableTemplate = applyObsTableTemplate;
+
+function getObsTableAbsenceNote(student, status) {
+  const fullName = String(student?.name || student?.full_name || 'Siswa').trim();
+  if (status === 'sick') {
+    return `[Sakit] ${fullName} tidak dapat mengikuti sesi misi ini karena sakit.`;
+  }
+  if (status === 'excused') {
+    return `[Izin] ${fullName} tidak dapat mengikuti sesi misi ini karena izin.`;
+  }
+  if (status === 'absent') {
+    return `[Alpa] ${fullName} tidak dapat mengikuti sesi misi ini karena alpa.`;
+  }
+  return '';
+}
+
+function isAutoAbsenceNote(text) {
+  const t = String(text || '').trim();
+  return t.startsWith('[Sakit]') || t.startsWith('[Izin]') || t.startsWith('[Alpa]') || t.startsWith('[Tidak Hadir]');
+}
+
+function handleObsTableRowAttendance(idx, value) {
+  const row = window.__obsTableRows?.[idx];
+  if (!row) return;
+  const newStatus = value || 'present';
+  row.attendance = newStatus;
+
+  if (newStatus !== 'present') {
+    if (!row.anecdote || !row.manualNoteEdited || isAutoAbsenceNote(row.anecdote)) {
+      row.anecdote = getObsTableAbsenceNote(row.student, newStatus);
+      row.manualNoteEdited = false;
+    }
+  } else if (isAutoAbsenceNote(row.anecdote)) {
+    row.anecdote = formatObsTableNoteFromTemplate(row.student, state.obsTableFilter?.templateText || '');
+    row.manualNoteEdited = false;
+  }
+
+  const isAbsent = row.attendance !== 'present';
+  const noteEl = document.getElementById(`obs-table-note-${idx}`);
+  if (noteEl) {
+    noteEl.value = row.anecdote || '';
+    noteEl.disabled = isAbsent;
+    noteEl.classList.toggle('opacity-60', isAbsent);
+    noteEl.classList.toggle('cursor-not-allowed', isAbsent);
+    noteEl.classList.toggle('bg-sand-100/80', isAbsent);
+  }
+
+  const driveEl = document.getElementById(`obs-table-drive-${idx}`);
+  if (driveEl) {
+    driveEl.disabled = isAbsent;
+    driveEl.classList.toggle('opacity-50', isAbsent);
+    driveEl.classList.toggle('cursor-not-allowed', isAbsent);
+  }
+}
+window.handleObsTableRowAttendance = handleObsTableRowAttendance;
+
+function handleObsTableRowNote(idx, value) {
+  const row = window.__obsTableRows?.[idx];
+  if (!row) return;
+  row.anecdote = value;
+  row.manualNoteEdited = true;
+}
+window.handleObsTableRowNote = handleObsTableRowNote;
+
+function handleObsTableRowDrive(idx, value) {
+  const row = window.__obsTableRows?.[idx];
+  if (!row) return;
+  row.driveUrl = String(value || '').trim();
+}
+window.handleObsTableRowDrive = handleObsTableRowDrive;
+
+async function saveMissionTableObservations() {
+  if (!['admin', 'teacher'].includes(state.currentUser?.role)) {
+    showToast(state.lang === 'id' ? 'Akses mencatat observasi ditolak.' : 'Permission denied.', '⚠️');
+    return;
+  }
+  const f = state.obsTableFilter || {};
+  const selectedMission = (window.__obsTableMissions || []).find(m => m.key === f.missionKey) || null;
+  const rows = window.__obsTableRows || [];
+  if (!f.classId || !selectedMission || !rows.length) {
+    showToast(state.lang === 'id' ? 'Pilih sekolah/kelas dan misi dengan daftar siswa terlebih dahulu.' : 'Select a class and mission with students first.', '⚠️');
+    return;
+  }
+
+  const invalidRow = rows.find(r => r.attendance === 'present' && r.driveUrl && !isValidHttpUrl(r.driveUrl));
+  if (invalidRow) {
+    showToast(state.lang === 'id'
+      ? `Link Google Drive tidak valid untuk siswa "${invalidRow.student.name}".`
+      : `Invalid Google Drive URL for student "${invalidRow.student.name}".`, '⚠️');
+    return;
+  }
+
+  const saveBtn = document.getElementById('btn-save-obs-table');
+  const spinner = document.getElementById('obs-table-save-spinner');
+  const btnText = document.getElementById('obs-table-save-text');
+  if (saveBtn) saveBtn.disabled = true;
+  if (spinner) spinner.classList.remove('hidden');
+
+  let savedCount = 0;
+  let updatedCount = 0;
+  let errorCount = 0;
+  const errorMessages = [];
+
+  try {
+    const resolvedScheduleId = (f.scheduleId && String(f.scheduleId).trim())
+      ? String(f.scheduleId).trim()
+      : (selectedMission._scheduleId ? String(selectedMission._scheduleId).trim() : null);
+    const resolvedTutorId = await resolveTutorIdFromSchedule(resolvedScheduleId);
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (btnText) {
+        btnText.textContent = state.lang === 'id'
+          ? `Menyimpan ${i + 1}/${rows.length}...`
+          : `Saving ${i + 1}/${rows.length}...`;
+      }
+
+      if (!row.student._fromDB) continue;
+
+      const isAbsent = row.attendance && row.attendance !== 'present';
+      const cleanDriveUrl = isAbsent ? null : (String(row.driveUrl || '').trim() || null);
+      const firstName = getStudentFirstName(row.student);
+      const defaultAnecdote = state.lang === 'id'
+        ? `${firstName} mengikuti aktivitas ${selectedMission.title} dengan fokus tenang.`
+        : `${firstName} followed activity ${selectedMission.title} with focused curiosity.`;
+      let anecdote = (row.anecdote && row.anecdote.trim()) || defaultAnecdote;
+
+      if (isAbsent) {
+        const prefix = row.attendance === 'sick' ? '[Sakit]' : row.attendance === 'excused' ? '[Izin]' : '[Alpa]';
+        const hasAbsentPrefix = anecdote.startsWith('[Sakit]') || anecdote.startsWith('[Izin]') || anecdote.startsWith('[Alpa]') || anecdote.startsWith('[Tidak Hadir]');
+        if (!hasAbsentPrefix) {
+          anecdote = `${prefix} ${anecdote}`.trim();
+        }
+      }
+
+      if (row.existingObsId) {
+        const updatePayload = {
+          anecdote,
+          schedule_id: resolvedScheduleId,
+          tutor_id: resolvedTutorId,
+          drive_photo_url: cleanDriveUrl,
+          drive_view_url: cleanDriveUrl,
+        };
+        let { data: updatedData, error: updateError } = await sb
+          .from('observations')
+          .update(updatePayload)
+          .eq('id', row.existingObsId)
+          .select()
+          .single();
+
+        if (updateError && (updateError.code === '42703' || /drive_view_url/i.test(String(updateError.message || '')))) {
+          const fb = await sb
+            .from('observations')
+            .update({ anecdote, drive_photo_url: cleanDriveUrl })
+            .eq('id', row.existingObsId)
+            .select()
+            .single();
+          updatedData = fb.data;
+          updateError = fb.error;
+        }
+
+        if (updateError) {
+          errorCount++;
+          errorMessages.push(`${row.student.name}: ${updateError.message || updateError.code}`);
+        } else {
+          updatedCount++;
+          if (cleanDriveUrl && typeof setLocalObsDriveLink === 'function') {
+            setLocalObsDriveLink(row.existingObsId, cleanDriveUrl);
+          }
+          const idxInDb = (state.databaseObservations || []).findIndex(o => o.id === row.existingObsId);
+          if (idxInDb !== -1) {
+            state.databaseObservations[idxInDb] = { ...state.databaseObservations[idxInDb], ...updatedData };
+          }
+        }
+      } else {
+        window.__lastObsSaveError = null;
+        const saved = await saveObservationToSupabase({
+          studentId: row.student.id,
+          studentName: row.student.name,
+          domain: selectedMission.domain || 'science',
+          milestone: selectedMission.title,
+          scheduleId: resolvedScheduleId,
+          time: state.lang === 'id' ? 'Baru saja' : 'Just now',
+          anecdote,
+          drivePhotoUrl: cleanDriveUrl,
+        });
+
+        if (saved) {
+          savedCount++;
+          if (cleanDriveUrl && typeof setLocalObsDriveLink === 'function') {
+            setLocalObsDriveLink(saved.id, cleanDriveUrl);
+          }
+          state.databaseObservations.unshift(saved);
+          if (state.databaseObservationCount !== null) state.databaseObservationCount += 1;
+          if (state.databaseRecentObservationCount !== null &&
+            saved.created_at && Date.now() - new Date(saved.created_at).getTime() < 24 * 60 * 60 * 1000) {
+            state.databaseRecentObservationCount += 1;
+          }
+        } else {
+          errorCount++;
+          errorMessages.push(`${row.student.name}: ${window.__lastObsSaveError || 'Insert failed'}`);
+        }
+      }
+    }
+
+    applyDatabaseObservations();
+    renderObsTableView();
+    renderObservations();
+
+    if (errorCount > 0 && savedCount === 0 && updatedCount === 0) {
+      showToast(`${state.lang === 'id' ? 'Gagal menyimpan observasi' : 'Failed to save observations'}: ${errorMessages[0]}`, '❌');
+    } else if (errorCount > 0) {
+      showToast(
+        state.lang === 'id'
+          ? `${savedCount} baru & ${updatedCount} diperbarui, namun ${errorCount} gagal (${errorMessages[0]}).`
+          : `${savedCount} saved & ${updatedCount} updated, ${errorCount} failed (${errorMessages[0]}).`,
+        '⚠️'
+      );
+    } else {
+      showToast(
+        state.lang === 'id'
+          ? `Berhasil menyimpan ${savedCount} baru & memperbarui ${updatedCount} observasi ke Supabase.`
+          : `Saved ${savedCount} new & updated ${updatedCount} observations in Supabase.`,
+        '✅'
+      );
+    }
+  } catch (err) {
+    console.error('[ObsTable] save error:', err);
+    showToast(`${state.lang === 'id' ? 'Gagal menyimpan' : 'Save failed'}: ${err.message || err}`, '❌');
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
+    if (spinner) spinner.classList.add('hidden');
+    if (btnText) btnText.textContent = state.lang === 'id' ? 'Simpan Semua Observasi Tabel' : 'Save All Table Observations';
+  }
+}
+window.saveMissionTableObservations = saveMissionTableObservations;
 
 function filterObservationStudents(query = '') {
   const grid = document.getElementById('students-grid');
@@ -9216,6 +9879,8 @@ function openModal(id) {
   if (modal) {
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+    if (document.body) document.body.style.overflow = 'hidden';
+    if (document.documentElement) document.documentElement.style.overflow = 'hidden';
   }
 }
 
@@ -9224,6 +9889,13 @@ function closeModal(id) {
   if (modal) {
     modal.classList.add('hidden');
     modal.classList.remove('flex');
+    const anyOpen = typeof document.querySelector === 'function'
+      ? document.querySelector('.fixed.inset-0.flex')
+      : null;
+    if (!anyOpen) {
+      if (document.body) document.body.style.overflow = '';
+      if (document.documentElement) document.documentElement.style.overflow = '';
+    }
   }
 }
 
@@ -11816,6 +12488,7 @@ async function loadStudentsFromSupabase(force = false) {
       age: '—',
       classId: row.class_id,
       className: row.classes?.name || '—',
+      schoolId: row.classes?.school_id || null,
       schoolName: row.classes?.schools?.name || '—',
       has_photo_access: Boolean(row.has_photo_access),
       photo_access_paid_at: row.photo_access_paid_at || null,

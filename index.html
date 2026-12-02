@@ -815,7 +815,96 @@
             </article>
           </div>
 
-          <div class="observation-students-panel">
+          <!-- Observation View Mode Switch (Per Anak vs Per Misi / Per Pertemuan) -->
+          <div id="obs-view-mode-switch" class="flex flex-wrap items-center justify-between gap-3 bg-white/80 border border-sand-200 rounded-2xl p-2.5 shadow-2xs">
+            <div class="inline-flex rounded-xl bg-sand-100 p-1 gap-1" role="tablist" aria-label="Mode Pengisian Observasi">
+              <button type="button" id="btn-obs-mode-per-student" onclick="switchObservationViewMode('per_student')"
+                class="px-3.5 py-2 rounded-lg text-xs font-bold transition bg-sage text-white shadow-2xs">
+                Mode Per Anak
+              </button>
+              <button type="button" id="btn-obs-mode-per-mission" onclick="switchObservationViewMode('per_mission')"
+                class="px-3.5 py-2 rounded-lg text-xs font-bold transition text-forest-light hover:text-forest">
+                Mode Per Misi / Per Pertemuan (Tabel)
+              </button>
+            </div>
+            <span id="obs-view-mode-hint" class="text-[11px] text-forest-light px-2">
+              Pilih siswa satu per satu atau isi serentak per misi dalam tampilan tabel.
+            </span>
+          </div>
+
+          <!-- MODE 2: PER MISI / PER PERTEMUAN (TABEL) -->
+          <div id="obs-per-mission-panel" class="hidden rounded-3xl bg-white border border-sand-200 p-4 sm:p-5 shadow-2xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-sand-200">
+              <div>
+                <h2 class="font-heading font-bold text-forest text-base sm:text-lg" id="obs-table-title">Input Observasi Per Misi / Pertemuan</h2>
+                <p class="text-xs text-forest-light mt-0.5" id="obs-table-subtitle">Pilih sekolah/kelas, pertemuan, materi, dan misi untuk mengisi catatan serta link Google Drive seluruh siswa dalam satu tabel.</p>
+              </div>
+              <span id="obs-table-student-badge" class="px-3 py-1 rounded-full bg-sand-100 border border-sand-200 text-forest text-xs font-bold self-start sm:self-center">
+                0 Siswa
+              </span>
+            </div>
+
+            <!-- Filter Sekolah/Kelas & Pertemuan/Misi Langsung -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label for="obs-table-class-select" class="block text-[11px] font-bold text-forest mb-1" id="obs-table-class-label">Sekolah / Kelas:</label>
+                <select id="obs-table-class-select" onchange="handleObsTableFilterChange('class')"
+                  class="w-full text-xs px-3 py-2.5 rounded-xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-forest font-semibold">
+                  <option value="">Pilih Sekolah / Kelas...</option>
+                </select>
+              </div>
+              <div>
+                <label for="obs-table-mission-select" class="block text-[11px] font-bold text-forest mb-1" id="obs-table-mission-label">Pertemuan &amp; Misi:</label>
+                <select id="obs-table-mission-select" onchange="handleObsTableFilterChange('mission')"
+                  class="w-full text-xs px-3 py-2.5 rounded-xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-forest font-semibold">
+                  <option value="">Pilih Misi...</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Template Catatan Observasi Sekali Isi -->
+            <div class="p-3.5 rounded-2xl bg-sage/10 border border-sage/25 space-y-2">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <label for="obs-table-template-input" class="text-xs font-bold text-forest" id="obs-table-template-label">
+                  Template Catatan Observasi (Otomatis diawali nama depan setiap anak):
+                </label>
+                <span class="text-[10px] text-forest-light font-medium" id="obs-table-template-preview">
+                  Contoh: "sudah mampu merangkai sensor" → "Ahmad sudah mampu merangkai sensor"
+                </span>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input type="text" id="obs-table-template-input"
+                  oninput="handleObsTableTemplateInput(this.value)"
+                  placeholder="Contoh: sudah mampu mengikuti kegiatan dengan tenang dan antusias."
+                  class="flex-1 text-xs px-3.5 py-2.5 rounded-xl bg-white border border-sand-300 focus:outline-none focus:ring-2 focus:ring-sage text-forest">
+                <button type="button" id="btn-obs-table-apply-template" onclick="applyObsTableTemplate(true)"
+                  class="px-4 py-2.5 rounded-xl bg-forest hover:bg-forest-light text-white text-xs font-bold transition shadow-2xs flex-shrink-0">
+                  Terapkan ke Semua Baris
+                </button>
+              </div>
+            </div>
+
+            <!-- Tabel Siswa -->
+            <div id="obs-table-container" class="overflow-x-auto rounded-2xl border border-sand-200">
+              <div class="p-8 text-center text-xs text-forest-light">
+                Pilih Sekolah/Kelas dan Misi di atas untuk menampilkan daftar siswa.
+              </div>
+            </div>
+
+            <!-- Footer Save Button -->
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-sand-200">
+              <p class="text-[11px] text-forest-light" id="obs-table-save-hint">
+                Data observasi yang sudah ada tetap aman dan diperbarui sesuai baris pada tabel.
+              </p>
+              <button type="button" id="btn-save-obs-table" onclick="saveMissionTableObservations()"
+                class="px-5 py-2.5 rounded-full bg-sage hover:bg-sage-600 text-white font-bold text-xs transition shadow-sm flex items-center justify-center gap-2">
+                <span id="obs-table-save-spinner" class="hidden animate-spin">🌀</span>
+                <span id="obs-table-save-text">Simpan Semua Observasi Tabel</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="observation-students-panel" id="obs-per-student-panel">
             <div class="observation-section-heading">
               <div>
                 <h2 class="font-heading font-bold text-forest text-lg" data-i18n="obs.selectStudent">Pilih Anak untuk
@@ -877,6 +966,7 @@
               </select>
             </div>
             <div class="observation-feed-list" id="observation-feed"></div>
+            <div id="obs-feed-show-more-wrap" class="mt-3 text-center"></div>
           </div>
 
         </div>
@@ -1544,6 +1634,7 @@
 
   <!-- MODAL 4: CHILD OBSERVATION ENTRY (Restricted) -->
   <div id="modal-observation"
+    onclick="if (event.target === this) closeModal('modal-observation')"
     class="fixed inset-0 z-50 bg-forest/40 backdrop-blur-sm hidden items-center justify-center p-4">
     <div
       class="bg-cream w-full max-w-2xl max-h-[92vh] rounded-3xl border border-sand-200 shadow-float overflow-hidden flex flex-col fade-enter">
