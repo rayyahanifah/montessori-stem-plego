@@ -8881,6 +8881,60 @@ async function saveStudentAiSummary(student, lang, text, obsCount) {
 }
 
 const __aiSummaryInFlightKeys = new Set();
+async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
+  if (typeof AbortController === 'undefined') {
+    return fetch(url, options);
+  }
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      throw new Error('Request timed out');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timerId);
+  }
+}
+
+function buildDeterministicObservationSummary(student, validObservations, lang = state.lang) {
+  const isId = lang !== 'en';
+  const childName = String(student?.name || (isId ? 'Ananda' : 'The student')).trim();
+  const attended = (validObservations || []).filter(obs =>
+    typeof classifyObservationAttendance === 'function' ? classifyObservationAttendance(obs) === 'hadir' : true
+  );
+  if (!attended.length) {
+    return isId
+      ? 'Belum ada catatan sesi hadir yang tersimpan untuk anak ini.'
+      : 'No attended session observations recorded for this student yet.';
+  }
+
+  const missionTitles = [...new Set(attended.map(o => String(o.milestone || '').trim()).filter(Boolean))].slice(0, 3);
+  const missionListText = missionTitles.join(', ');
+  const latestNote = String(attended[0]?.anecdote || '').trim();
+  const noteSnippet = latestNote && latestNote.length <= 160 ? latestNote : '';
+
+  if (isId) {
+    const s1 = missionListText
+      ? `${childName} telah mengikuti ${attended.length} sesi pembelajaran hadir, termasuk aktivitas ${missionListText}.`
+      : `${childName} telah mengikuti ${attended.length} sesi pembelajaran hadir bersama fasilitator.`;
+    const s2 = noteSnippet
+      ? `Catatan terbaru menunjukkan: ${noteSnippet.endsWith('.') ? noteSnippet : `${noteSnippet}.`}`
+      : `${childName} aktif mengeksplorasi, mencoba langkah percobaan, dan menyelesaikan rangkaian kegiatan dengan tenang.`;
+    return `${s1} ${s2}`;
+  }
+
+  const s1 = missionListText
+    ? `${childName} has participated in ${attended.length} attended learning sessions, including ${missionListText}.`
+    : `${childName} has participated in ${attended.length} attended learning sessions.`;
+  const s2 = noteSnippet
+    ? `Recent observation highlights: ${noteSnippet.endsWith('.') ? noteSnippet : `${noteSnippet}.`}`
+    : `${childName} has been exploring hands-on concepts, trying out steps steadily, and completing guided activities.`;
+  return `${s1} ${s2}`;
+}
+
 async function generateStudentAiSummary(student, validObservations) {
   const lang = state.lang === 'en' ? 'en' : 'id';
   const isId = lang === 'id';
@@ -8932,7 +8986,7 @@ async function generateStudentAiSummary(student, validObservations) {
   const endpointUrl = getAiSummaryEndpoint();
   let cleaned = '';
   if (endpointUrl) {
-    const res = await fetch(endpointUrl, {
+    const res = await fetchWithTimeout(endpointUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -8941,7 +8995,7 @@ async function generateStudentAiSummary(student, validObservations) {
         lang,
         prompt: promptText
       })
-    });
+    }, 12000);
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
       throw new Error(errData?.error?.message || `AI Endpoint HTTP ${res.status}`);
@@ -8954,14 +9008,14 @@ async function generateStudentAiSummary(student, validObservations) {
     const errors = [];
     for (const model of models) {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(endpoint, {
+      const res = await fetchWithTimeout(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ parts: [{ text: promptText }] }],
           generationConfig: { temperature: 0.4, maxOutputTokens: 2048 }
         })
-      });
+      }, 12000);
 
       if (res.ok) {
         const data = await res.json();
@@ -9246,8 +9300,13 @@ function renderParentHub() {
   const aiEyebrow = document.getElementById('parent-ai-eyebrow');
   const aiTitle = document.getElementById('parent-ai-title');
   const aiMeta = document.getElementById('parent-ai-summary-meta');
+  const aiStatus = document.getElementById('parent-ai-summary-status');
   if (aiEyebrow) aiEyebrow.textContent = isId ? 'Rangkuman Otomatis Sesi Hadir' : 'Automated Summary (Attended Sessions)';
   if (aiTitle) aiTitle.textContent = isId ? 'Rangkuman Perkembangan (AI)' : 'Learning Progress Summary (AI)';
+  if (aiStatus) {
+    aiStatus.classList.add('hidden');
+    aiStatus.textContent = '';
+  }
 
   const cachedAi = getCachedStudentAiSummary(student, activeLang);
   const needsAiUpdate = observations.length > 0 && (
@@ -9283,22 +9342,43 @@ function renderParentHub() {
             const dt = new Date(res.updatedAt).toLocaleDateString(isId ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short' });
             metaEl.textContent = `${isId ? 'Diperbarui' : 'Updated'} ${dt}`;
           }
+          const stEl = document.getElementById('parent-ai-summary-status');
+          if (stEl) {
+            stEl.classList.add('hidden');
+            stEl.textContent = '';
+          }
         }).catch(err => {
-          console.warn('[Gemini AI] auto-summary error:', err);
+          console.warn('[Gemini AI] auto-summary fallback triggered:', err);
           const el = document.getElementById('parent-narrative-text');
           if (el && (!cachedAi || !cachedAi.text)) {
-            el.textContent = isId
-              ? `Gagal menyusun rangkuman AI: ${err.message}`
-              : `Failed to generate AI summary: ${err.message}`;
+            el.textContent = buildDeterministicObservationSummary(student, observations, activeLang);
+          }
+          const metaEl = document.getElementById('parent-ai-summary-meta');
+          if (metaEl) {
+            metaEl.textContent = isId ? `Ringkasan Otomatis · ${observations.length} Sesi` : `Auto Summary · ${observations.length} Sessions`;
+          }
+          const stEl = document.getElementById('parent-ai-summary-status');
+          if (stEl) {
+            stEl.classList.remove('hidden');
+            stEl.textContent = isId
+              ? `Disusun otomatis dari ${observations.length} catatan observasi hadir (layanan AI sedang tidak tersedia: ${err.message || 'timeout'}).`
+              : `Compiled automatically from ${observations.length} attended observations (AI service unavailable: ${err.message || 'timeout'}).`;
           }
         }).finally(() => {
           __aiSummaryInFlightKeys.delete(flightKey);
         });
       }
     } else {
-      narrative.textContent = isId
-        ? `Rangkuman AI belum diaktifkan pada konfigurasi environment. Tersedia ${observations.length} catatan sesi hadir yang valid (entri izin & sakit dikecualikan).`
-        : `AI summary is not yet enabled in the environment configuration. ${observations.length} valid attended session observations are recorded (excused & sick entries excluded).`;
+      narrative.textContent = buildDeterministicObservationSummary(student, observations, activeLang);
+      if (aiMeta) {
+        aiMeta.textContent = isId ? `Ringkasan Otomatis · ${observations.length} Sesi` : `Auto Summary · ${observations.length} Sessions`;
+      }
+      if (aiStatus) {
+        aiStatus.classList.remove('hidden');
+        aiStatus.textContent = isId
+          ? `Disusun otomatis dari ${observations.length} catatan observasi sesi hadir.`
+          : `Compiled automatically from ${observations.length} attended session observations.`;
+      }
     }
   }
   count.textContent = String(observations.length);
@@ -9501,7 +9581,13 @@ async function savePreviewObsDriveLink(obsId) {
   }
   const input = document.getElementById(`preview-drive-input-${obsId}`);
   const rawUrl = (input?.value || '').trim();
-  if (rawUrl && !isValidHttpUrl(rawUrl)) {
+  if (!rawUrl) {
+    showToast(state.lang === 'id'
+      ? 'Masukkan link Google Drive terlebih dahulu sebelum menyimpan.'
+      : 'Please enter a Google Drive link before saving.', '⚠️');
+    return;
+  }
+  if (!isValidHttpUrl(rawUrl)) {
     showToast(state.lang === 'id'
       ? 'Masukkan link Google Drive / URL yang valid (diawali https://).'
       : 'Please enter a valid Google Drive URL (starting with https://).', '⚠️');
@@ -9613,15 +9699,16 @@ function renderParentPhotoFeed(observations) {
                     </label>
                     <input type="url" id="preview-drive-input-${escapeHTML(obs.id)}"
                       value="${escapeHTML(missionDriveStatus.driveUrl || '')}"
+                      onkeydown="if (event.key === 'Enter') { event.preventDefault(); savePreviewObsDriveLink('${escapeHTML(obs.id)}'); } else if (event.key === 'Escape') { event.preventDefault(); cancelPreviewObsDriveEdit(); }"
                       placeholder="https://drive.google.com/drive/folders/... atau /file/d/..."
                       class="w-full text-[11px] px-2.5 py-1.5 rounded-lg bg-white border border-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-500 text-forest">
                     <div class="flex items-center gap-1.5">
                       <button type="button" onclick="savePreviewObsDriveLink('${escapeHTML(obs.id)}')"
-                        class="flex-1 py-1.5 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold transition">
+                        class="flex-1 py-1.5 px-2.5 rounded-lg !bg-sky-600 hover:!bg-sky-700 !text-white !border !border-sky-700 text-[11px] font-bold shadow-2xs transition">
                         ${state.lang === 'id' ? 'Simpan Link' : 'Save Link'}
                       </button>
                       <button type="button" onclick="cancelPreviewObsDriveEdit()"
-                        class="py-1.5 px-2.5 rounded-lg bg-white hover:bg-sand-100 text-forest-light border border-sand-300 text-[11px] font-bold transition">
+                        class="py-1.5 px-2.5 rounded-lg !bg-white hover:!bg-sand-100 !text-forest !border !border-sand-300 text-[11px] font-bold transition">
                         ${state.lang === 'id' ? 'Batal' : 'Cancel'}
                       </button>
                     </div>
@@ -9897,6 +9984,31 @@ function closeModal(id) {
       if (document.documentElement) document.documentElement.style.overflow = '';
     }
   }
+}
+
+function initGlobalModalInteractions() {
+  if (typeof window !== 'undefined' && window.__globalModalListenersBound) return;
+  if (typeof window !== 'undefined') window.__globalModalListenersBound = true;
+  if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+
+  document.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!target || !target.classList) return;
+    if (target.id && target.classList.contains('fixed') && target.classList.contains('inset-0') && target.classList.contains('flex')) {
+      closeModal(target.id);
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const openModals = typeof document.querySelectorAll === 'function'
+      ? [...document.querySelectorAll('.fixed.inset-0.flex[id]')]
+      : [];
+    const topModal = openModals[openModals.length - 1];
+    if (topModal && topModal.id) {
+      closeModal(topModal.id);
+    }
+  });
 }
 
 function showToast(message, icon = '✨') {
@@ -13284,6 +13396,7 @@ async function saveObservationToSupabase(obs) {
 // ============================================================
 // STARTUP LIFECYCLE: Enforce starting at the Login Screen
 document.addEventListener('DOMContentLoaded', () => {
+  initGlobalModalInteractions();
   // Ensure default language (English) is applied across all data-i18n elements on startup
   setLanguage(state.lang || 'en');
 
