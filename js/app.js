@@ -6524,25 +6524,28 @@ let activeAdminMessageConversation = null;
 let activeTeacherMessageConversation = null;
 
 function renderTeacherMessageWidget() {
-  const canViewInbox = isAdminUser() || state.currentUser?.role === 'teacher';
+  const isAdmin = isAdminUser();
+  const panel = document.getElementById('dashboard-message-panel');
+  panel?.classList.toggle('hidden', !isAdmin);
   const inboxSection = document.getElementById('teacher-message-inbox-section');
-  inboxSection?.classList.toggle('hidden', !canViewInbox);
   const controls = document.getElementById('teacher-message-controls');
   controls?.classList.add('hidden');
   const conversationPanel = document.getElementById('teacher-message-conversation-panel');
-  const activeConversation = isAdminUser()
-    ? activeAdminMessageConversation
-    : activeTeacherMessageConversation;
+
+  if (!isAdmin) {
+    activeTeacherMessageConversation = null;
+    inboxSection?.classList.add('hidden');
+    conversationPanel?.classList.add('hidden');
+    return;
+  }
+
+  const activeConversation = activeAdminMessageConversation;
   conversationPanel?.classList.toggle('hidden', !activeConversation);
-  inboxSection?.classList.toggle('hidden', !canViewInbox || Boolean(activeConversation));
-  document.getElementById('teacher-message-compose')?.classList.toggle('hidden', !isAdminUser());
+  inboxSection?.classList.toggle('hidden', Boolean(activeConversation));
+  document.getElementById('teacher-message-compose')?.classList.remove('hidden');
   const hint = document.getElementById('teacher-message-conversation-hint');
   if (hint) {
-    hint.textContent = isAdminUser()
-      ? (state.lang === 'id' ? 'Balas pesan orang tua sebagai admin.' : 'Reply to the parent as an administrator.')
-      : (state.lang === 'id'
-        ? 'Pesan orang tua bisa dibaca di sini. Balasan ditangani oleh admin.'
-        : 'You can read parent messages here. Replies are handled by the admin team.');
+    hint.textContent = state.lang === 'id' ? 'Balas pesan orang tua sebagai admin.' : 'Reply to the parent as an administrator.';
   }
   const backButton = document.getElementById('teacher-message-back-button');
   if (backButton) {
@@ -6554,11 +6557,7 @@ function renderTeacherMessageWidget() {
     };
   }
   const studentSelect = document.getElementById('teacher-message-student');
-  if (!studentSelect || !canViewInbox) return;
-  if (!isAdminUser()) {
-    void loadTeacherMessageInbox();
-    return;
-  }
+  if (!studentSelect) return;
   const selectedStudentId = studentSelect.value;
   const students = state.allStudents;
   studentSelect.innerHTML = `<option value="">${state.lang === 'id' ? 'Pilih anak...' : 'Choose a child...'}</option>` +
@@ -6574,14 +6573,9 @@ function renderTeacherMessageWidget() {
 }
 
 function refreshTeacherMessages() {
-  if (isAdminUser()) {
-    void loadAdminMessageInbox();
-    if (activeAdminMessageConversation) void loadParentAdminMessageThread(activeAdminMessageConversation);
-  } else if (activeTeacherMessageConversation) {
-    void loadTeacherMessageThread(activeTeacherMessageConversation);
-  } else {
-    void loadTeacherMessageInbox();
-  }
+  if (!isAdminUser()) return;
+  void loadAdminMessageInbox();
+  if (activeAdminMessageConversation) void loadParentAdminMessageThread(activeAdminMessageConversation);
 }
 
 function messageSurfaceElements(surface) {
@@ -6644,7 +6638,7 @@ async function loadMessageConversation(surface) {
           if (adminRows && adminRows.length) {
             availableContacts = adminRows.map(a => ({
               contact_id: a.id,
-              contact_name: a.full_name || 'Administrator Plego',
+              contact_name: 'Admin Plego',
               contact_role: 'admin'
             }));
           }
@@ -6653,8 +6647,8 @@ async function loadMessageConversation(surface) {
         }
         if (!availableContacts.length) {
           availableContacts = [
-            { contact_id: '11111111-1111-1111-1111-111111111111', contact_name: 'Mba Ghina (Admin)', contact_role: 'admin' },
-            { contact_id: '22222222-2222-2222-2222-222222222222', contact_name: 'Rayya (Admin)', contact_role: 'admin' }
+            { contact_id: '11111111-1111-1111-1111-111111111111', contact_name: 'Admin Plego', contact_role: 'admin' },
+            { contact_id: '22222222-2222-2222-2222-222222222222', contact_name: 'Admin Plego', contact_role: 'admin' }
           ];
         }
       } else {
@@ -6699,13 +6693,20 @@ async function loadMessageConversation(surface) {
     const activeContact = availableContacts.find(contact =>
       contact.contact_id === elements.contact.value
     ) || availableContacts[0];
-    const currentUserId = state.currentUser?.id;
+    const currentUserId = state.currentUser?.auth_id || state.currentUser?.id;
+    const altUserIds = [...new Set([state.currentUser?.id, state.currentUser?.auth_id].filter(Boolean))];
     let messages = [];
     try {
+      const orClauses = surface === 'parent'
+        ? altUserIds.flatMap(uid => [`sender_id.eq.${uid}`, `recipient_id.eq.${uid}`])
+        : altUserIds.flatMap(uid => [
+            `and(sender_id.eq.${uid},recipient_id.eq.${activeContact.contact_id})`,
+            `and(sender_id.eq.${activeContact.contact_id},recipient_id.eq.${uid})`,
+          ]);
       const { data, error: messageError } = await sb.from('messages')
         .select('id, sender_id, recipient_id, student_id, message, created_at')
         .eq('student_id', elements.studentId)
-        .or(`and(sender_id.eq.${currentUserId},recipient_id.eq.${activeContact.contact_id}),and(sender_id.eq.${activeContact.contact_id},recipient_id.eq.${currentUserId})`)
+        .or(orClauses.join(','))
         .order('created_at', { ascending: false })
         .limit(100);
       if (!messageError && data) messages = data;
@@ -6715,8 +6716,10 @@ async function loadMessageConversation(surface) {
     if (requestNumber !== messageLoadSequence[surface]) return;
 
     const conversation = (messages || []).filter(item =>
-      (item.sender_id === currentUserId && item.recipient_id === activeContact.contact_id) ||
-      (item.sender_id === activeContact.contact_id && item.recipient_id === currentUserId)
+      surface === 'parent'
+        ? (altUserIds.includes(item.sender_id) || altUserIds.includes(item.recipient_id))
+        : ((altUserIds.includes(item.sender_id) && item.recipient_id === activeContact.contact_id) ||
+          (item.sender_id === activeContact.contact_id && altUserIds.includes(item.recipient_id)))
     ).reverse();
     renderMessageThread(elements.thread, conversation, activeContact);
     elements.input.disabled = false;
@@ -6829,13 +6832,13 @@ function loadAdminMessageInbox() {
 }
 
 function loadTeacherMessageInbox() {
-  if (state.currentUser?.role === 'teacher') return loadMessageInbox('get_teacher_message_inbox');
+  // Messages from Parents panel is restricted to Administrator only.
+  return;
 }
 
-async function loadTeacherMessageThread(conversation) {
-  const container = document.getElementById('teacher-message-thread');
-  if (!container || !conversation || state.currentUser?.role !== 'teacher') return;
-  await loadParentAdminMessageThread(conversation);
+async function loadTeacherMessageThread() {
+  // Messages from Parents panel is restricted to Administrator only.
+  return;
 }
 
 async function loadParentAdminMessageThread(conversation) {
@@ -6879,12 +6882,14 @@ function renderMessageThread(
   }
 
   messages.forEach(item => {
-    const isAdminMessage = sharedAdminThread && item.sender_id !== activeContact.contact_id;
+    const isAdminMessage = sharedAdminThread
+      ? (item.sender_id !== activeContact.contact_id && !((state.parents || []).some(p => p.id === item.sender_id || p.auth_id === item.sender_id)))
+      : false;
     const isMine = sharedAdminThread
       ? isAdminMessage
       : readOnlyParentThread
         ? item.sender_id !== activeContact.contact_id
-        : item.sender_id === state.currentUser?.id;
+        : (item.sender_id === state.currentUser?.id || (state.currentUser?.auth_id && item.sender_id === state.currentUser.auth_id));
     const bubble = document.createElement('article');
     bubble.className = `message-bubble${isMine ? ' is-mine' : ''}`;
     const sender = document.createElement('strong');
@@ -6900,7 +6905,7 @@ function renderMessageThread(
           : (state.lang === 'id' ? 'Admin' : 'Admin'))
         : isMine
           ? (state.lang === 'id' ? 'Anda' : 'You')
-          : activeContact.contact_name;
+          : (state.currentUser?.role === 'parent' ? 'Admin Plego' : activeContact.contact_name);
     const body = document.createElement('p');
     body.textContent = item.message;
     const sentAt = document.createElement('time');
@@ -6917,10 +6922,16 @@ function renderMessageThread(
 
 async function sendConversationMessage(surface, event) {
   event?.preventDefault();
+  if (surface === 'teacher' && !isAdminUser()) {
+    return;
+  }
   const elements = messageSurfaceElements(surface);
   const message = elements.input.value.trim();
   const recipientId = elements.contact.value;
-  if (!state.currentUser?.id || !elements.studentId || !recipientId || !message) return;
+  const senderId = state.currentUser?.role === 'parent'
+    ? (state.currentUser?.auth_id || state.currentUser?.id)
+    : state.currentUser?.id;
+  if (!senderId || !elements.studentId || !recipientId || !message) return;
   if (message.length > 2000) {
     showToast(state.lang === 'id' ? 'Pesan maksimal 2000 karakter.' : 'Messages must be 2000 characters or fewer.', '⚠️');
     return;
@@ -6930,7 +6941,7 @@ async function sendConversationMessage(surface, event) {
   elements.button.disabled = true;
   try {
     const { error } = await sb.from('messages').insert({
-      sender_id: state.currentUser.id,
+      sender_id: senderId,
       recipient_id: recipientId,
       student_id: elements.studentId,
       message,
@@ -6940,7 +6951,13 @@ async function sendConversationMessage(surface, event) {
     console.warn('[Supabase] message send failed:', error);
     elements.input.disabled = false;
     elements.button.disabled = false;
-    showToast(`${state.lang === 'id' ? 'Pesan gagal dikirim' : 'Message could not be sent'}: ${error.message || error}`, '⚠️');
+    const rawMsg = String(error?.message || error || '');
+    const friendlyMsg = /messages_sender_id_fkey|messages_recipient_id_fkey/i.test(rawMsg)
+      ? (state.lang === 'id'
+        ? 'Relasi sender/recipient pada tabel messages perlu diperbarui (jalankan supabase/messages_parent_fk_fix.sql di Supabase SQL Editor).'
+        : 'Messages sender/recipient foreign key needs migration (run supabase/messages_parent_fk_fix.sql in Supabase SQL Editor).')
+      : rawMsg;
+    showToast(`${state.lang === 'id' ? 'Pesan gagal dikirim' : 'Message could not be sent'}: ${friendlyMsg}`, '⚠️');
     return;
   }
 
