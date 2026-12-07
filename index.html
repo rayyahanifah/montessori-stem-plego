@@ -132,11 +132,12 @@
                 Forgot password?
               </button>
             </div>
-            <div class="relative">
+            <div class="relative password-field">
               <input type="password" id="login-parent-pin" required data-i18n-placeholder="login.passwordPlaceholder"
                 placeholder="Enter your account password" autocomplete="current-password"
-                class="w-full text-xs bg-[#FAF8F5] border border-[#EAE6DF] text-[#17233F] rounded-2xl py-3 pl-4 pr-11 focus:outline-none focus:ring-2 focus:ring-[#17233F] focus:bg-white shadow-inner transition font-medium">
-              <button type="button" class="absolute right-3 top-3 text-slate-400 hover:text-slate-700 transition"
+                data-lpignore="true" data-1p-ignore="true" data-bwignore="true"
+                class="w-full text-xs bg-[#FAF8F5] border border-[#EAE6DF] text-[#17233F] rounded-2xl py-3 pl-4 pr-12 focus:outline-none focus:ring-2 focus:ring-[#17233F] focus:bg-white shadow-inner transition font-medium">
+              <button type="button" class="password-toggle text-slate-400 hover:text-slate-700 transition"
                 onclick="toggleParentPasswordVisibility()" aria-label="Toggle password visibility">
                 <svg id="eye-icon-parent-open" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                   stroke-width="2">
@@ -169,7 +170,9 @@
             <label class="block text-xs font-bold text-[#17233F] mb-1.5" data-i18n="login.staffEmail">
               Registered Staff Email
             </label>
-            <input type="email" id="login-email" placeholder="name@school.edu or name@plego.com"
+            <input type="email" id="login-email" required autocomplete="username"
+              data-lpignore="true" data-1p-ignore="true" data-bwignore="true"
+              placeholder="name@school.edu or name@plego.com"
               class="w-full text-xs bg-[#FAF8F5] border border-[#EAE6DF] text-[#17233F] rounded-2xl py-3 px-4 focus:outline-none focus:ring-2 focus:ring-[#17233F] focus:bg-white shadow-inner transition font-medium">
           </div>
 
@@ -184,12 +187,13 @@
                 Forgot password?
               </button>
             </div>
-            <div class="relative">
-              <input type="password" id="login-password" data-i18n-placeholder="login.passwordPlaceholder"
+            <div class="relative password-field">
+              <input type="password" id="login-password" required data-i18n-placeholder="login.passwordPlaceholder"
                 placeholder="Enter your account password" autocomplete="current-password"
-                class="w-full text-xs bg-[#FAF8F5] border border-[#EAE6DF] text-[#17233F] rounded-2xl py-3 pl-4 pr-11 focus:outline-none focus:ring-2 focus:ring-[#17233F] focus:bg-white shadow-inner transition font-medium">
-              <button type="button" class="absolute right-3 top-3 text-slate-400 hover:text-slate-700 transition"
-                onclick="togglePasswordVisibility()" aria-label="Toggle password visibility">
+                data-lpignore="true" data-1p-ignore="true" data-bwignore="true"
+                class="w-full text-xs bg-[#FAF8F5] border border-[#EAE6DF] text-[#17233F] rounded-2xl py-3 pl-4 pr-12 focus:outline-none focus:ring-2 focus:ring-[#17233F] focus:bg-white shadow-inner transition font-medium">
+              <button type="button" class="password-toggle text-slate-400 hover:text-slate-700 transition"
+                onclick="togglePasswordVisibility('login-password', this)" aria-label="Toggle password visibility">
                 <svg id="eye-icon-staff-open" class="password-eye-open w-4 h-4" viewBox="0 0 24 24" fill="none"
                   stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round"
@@ -222,7 +226,7 @@
             data-i18n="login.demoTesting">
             Developer Testing Accounts
           </summary>
-          <div class="mt-3 grid grid-cols-3 gap-2">
+          <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
             <button type="button" onclick="quickLoginDemo('parent')"
               class="py-2 px-2 rounded-xl bg-[#FAF8F5] hover:bg-slate-100 text-[#17233F] border border-[#EAE6DF] text-center text-[11px] font-bold transition">
               <span data-i18n="login.demoParentBtn">Parent</span>
@@ -234,6 +238,10 @@
             <button type="button" onclick="quickLoginDemo('admin')"
               class="py-2 px-2 rounded-xl bg-[#FAF8F5] hover:bg-slate-100 text-[#17233F] border border-[#EAE6DF] text-center text-[11px] font-bold transition">
               <span data-i18n="login.demoAdminBtn">Admin</span>
+            </button>
+            <button type="button" onclick="quickLoginDemo('school')"
+              class="py-2 px-2 rounded-xl bg-[#FAF8F5] hover:bg-slate-100 text-[#17233F] border border-[#EAE6DF] text-center text-[11px] font-bold transition">
+              <span data-i18n="login.demoSchoolBtn">School</span>
             </button>
           </div>
         </details>
@@ -1412,6 +1420,86 @@
 
       </section>
 
+      <!-- VIEW 8: RAPOR SEKOLAH (School Report & Monitoring Dashboard) -->
+      <section id="view-schoolReport" class="hidden fade-enter space-y-6">
+
+        <!-- Control Toolbar (Screen only - Hidden during print) -->
+        <div class="print:hidden bg-cream rounded-3xl p-4 md:p-5 border border-sand-200 shadow-soft space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-sand-200/80">
+            <div class="flex items-center gap-3">
+              <button type="button" id="school-report-back-btn"
+                onclick="navigateTo('dashboard')"
+                class="px-3.5 py-2 rounded-xl bg-white hover:bg-sand-100 text-forest text-xs font-bold transition flex items-center gap-1.5 border border-sand-200 shadow-2xs garden-interactive-btn">
+                <span>←</span> <span id="school-report-back-btn-text">Kembali</span>
+              </button>
+              <div>
+                <h2 id="school-report-page-title" class="text-sm font-extrabold text-forest">Rapor Sekolah · Monitoring Program STEM</h2>
+                <p id="school-report-page-subtitle" class="text-[11px] text-forest-light">Ringkasan partisipasi, aktivitas, karya proyek, dan pencapaian siswa per sekolah</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="printSchoolReport()"
+                class="px-5 py-2.5 rounded-2xl bg-forest hover:bg-forest/90 text-cream text-xs font-bold shadow-soft transition flex items-center justify-center gap-2 garden-interactive-btn">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                </svg>
+                <span id="school-report-print-btn-text">Cetak / Simpan PDF</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Filter Bar -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div id="school-report-school-filter-wrap">
+              <label for="school-report-school-select" class="block text-[11px] font-bold text-forest-light mb-1">Sekolah:</label>
+              <select id="school-report-school-select" onchange="setSchoolReportFilter('school', this.value)"
+                class="w-full px-3 py-2 rounded-xl bg-white border border-sand-200 text-xs font-bold text-forest shadow-2xs focus:ring-2 focus:ring-sage focus:outline-none">
+                <option value="early_step">Early Step</option>
+                <option value="masa_kecil">Masa Kecil</option>
+                <option value="azhari">Azhari</option>
+                <option value="citra_alam">Citra Alam</option>
+                <option value="miftahul_ulum">Miftahul Ulum</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="school-report-class-select" class="block text-[11px] font-bold text-forest-light mb-1">Kelas / Kelompok:</label>
+              <select id="school-report-class-select" onchange="setSchoolReportFilter('classId', this.value)"
+                class="w-full px-3 py-2 rounded-xl bg-white border border-sand-200 text-xs font-bold text-forest shadow-2xs focus:ring-2 focus:ring-sage focus:outline-none">
+                <option value="all">Semua Kelas</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="school-report-period-select" class="block text-[11px] font-bold text-forest-light mb-1">Periode / Bulan:</label>
+              <select id="school-report-period-select" onchange="setSchoolReportFilter('period', this.value)"
+                class="w-full px-3 py-2 rounded-xl bg-white border border-sand-200 text-xs font-bold text-forest shadow-2xs focus:ring-2 focus:ring-sage focus:outline-none">
+                <option value="all">Semua Periode</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="school-report-attention-select" class="block text-[11px] font-bold text-forest-light mb-1">Status Monitoring:</label>
+              <select id="school-report-attention-select" onchange="setSchoolReportFilter('attention', this.value)"
+                class="w-full px-3 py-2 rounded-xl bg-white border border-sand-200 text-xs font-bold text-forest shadow-2xs focus:ring-2 focus:ring-sage focus:outline-none">
+                <option value="all">Semua Siswa</option>
+                <option value="attention">Perlu Perhatian (Kehadiran / Data Kurang)</option>
+                <option value="on_track">Sesuai Target</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Printable School Report Container -->
+        <div id="school-report-document"
+          class="max-w-6xl mx-auto bg-white rounded-3xl border border-sand-300 shadow-xl p-4 sm:p-6 md:p-8 font-sans print:p-0 print:border-none print:shadow-none print:max-w-none text-forest space-y-6">
+          <!-- Rendered dynamically by renderSchoolReport() in js/app.js -->
+        </div>
+
+      </section>
+
     </main>
 
   </div>
@@ -2217,10 +2305,27 @@
             placeholder="Tuliskan poin objektif pembelajaran (1 poin per baris)..."></textarea>
         </div>
 
-        <!-- 2A. Matriks Skill / Kemampuan (PAUD / TK Template) -->
+        <!-- 2. Pilihan Mode Penilaian (Ceklis vs Nilai Angka) -->
+        <div class="bg-white p-4 rounded-2xl border border-sand-200 space-y-2" id="edit-report-mode-section">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <label for="edit-report-assessment-mode" class="font-extrabold text-forest text-xs flex items-center gap-1.5">
+                <span>📋</span> <span>Mode Penilaian Rapot / Jurnal</span>
+              </label>
+              <p class="text-[10px] text-forest-light mt-0.5">Pilih format penilaian untuk siswa/sekolah ini (default Citra Alam &amp; PAUD: Ceklis).</p>
+            </div>
+            <select id="edit-report-assessment-mode" onchange="handleReportAssessmentModeChange(this.value)"
+              class="text-xs font-bold bg-sand-50 border border-sand-300 rounded-xl px-3 py-2 text-forest focus:ring-2 focus:ring-sage focus:outline-none">
+              <option value="checklist">Mode Ceklis / Matriks</option>
+              <option value="scores">Mode Nilai Angka (0 - 100)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 2A. Matriks Skill / Kemampuan (Mode Ceklis) -->
         <div class="bg-white p-4 rounded-2xl border border-sand-200 space-y-3" id="edit-report-skills-tk-section">
           <label class="font-extrabold text-forest text-xs flex items-center gap-1.5">
-            <span>⭐</span> <span>Matriks Evaluasi Skill / Kemampuan (PAUD / TK)</span>
+            <span>⭐</span> <span>Matriks Evaluasi Skill / Kemampuan (Mode Ceklis)</span>
           </label>
           <p class="text-[11px] text-forest-light">Pilih tingkat capaian perkembangan untuk masing-masing domain
             kompetensi:</p>
@@ -2269,7 +2374,7 @@
                 oninput="handleSdScoreChange('kreatif')"
                 class="w-full bg-white border border-sand-300 rounded-lg p-1.5 text-center text-sm font-extrabold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
               <span id="edit-report-sd-pred-kreatif"
-                class="block text-[10px] font-bold text-emerald-700 mt-1">Mahir</span>
+                class="block text-[10px] font-bold text-emerald-700 mt-1">Sangat Mahir</span>
             </div>
             <div class="bg-sand-50 p-2.5 rounded-xl border border-sand-200 text-center">
               <label class="block text-[11px] font-bold text-forest mb-1">Digital Inov.</label>
@@ -2277,7 +2382,7 @@
                 oninput="handleSdScoreChange('digital')"
                 class="w-full bg-white border border-sand-300 rounded-lg p-1.5 text-center text-sm font-extrabold text-forest focus:ring-2 focus:ring-sage focus:outline-none">
               <span id="edit-report-sd-pred-digital"
-                class="block text-[10px] font-bold text-emerald-700 mt-1">Mahir</span>
+                class="block text-[10px] font-bold text-emerald-700 mt-1">Sangat Mahir</span>
             </div>
             <div class="bg-sand-50 p-2.5 rounded-xl border border-sand-200 text-center">
               <label class="block text-[11px] font-bold text-forest mb-1">Problem Solv.</label>

@@ -290,6 +290,16 @@ const state = {
   reportSelectedSchool: 'azhari',
   reportSelectedStudentId: 'stu-aileen',
   reportSelectedTerm: 'Semester Gasal 2026/2027',
+  schools: [],
+  schoolAccounts: [],
+  allStudentReports: [],
+  schoolReports: {},
+  schoolReportFilters: {
+    schoolKey: 'early_step',
+    classId: 'all',
+    period: 'all',
+    attention: 'all',
+  },
 };
 
 const ADMIN_IDENTITIES = {
@@ -386,6 +396,7 @@ const i18n = {
     'login.demoParentBtn': 'Orang Tua',
     'login.demoTutorBtn': 'Pendidik',
     'login.demoAdminBtn': 'Admin',
+    'login.demoSchoolBtn': 'Sekolah',
     'nav.editProfile': 'Pengaturan Akun & Kata Sandi',
     'parentProfile.title': 'Pengaturan Akun & Kata Sandi Orang Tua',
     'parentProfile.subtitle': 'Perbarui nama profil, kontak, dan kata sandi Anda',
@@ -610,6 +621,7 @@ const i18n = {
     'login.demoParentBtn': 'Parent',
     'login.demoTutorBtn': 'Educator',
     'login.demoAdminBtn': 'Admin',
+    'login.demoSchoolBtn': 'School',
     'nav.editProfile': 'Account Settings & Password',
     'parentProfile.title': 'Parent Account & Security Settings',
     'parentProfile.subtitle': 'Update your profile name, contact info, and password',
@@ -1122,13 +1134,125 @@ async function handleParentLoginSubmit(e) {
     }
   }
 }
-async function handleLoginSubmit(e) {
-  e.preventDefault();
-  const email = document.getElementById('login-email').value.trim().toLowerCase();
-  const password = document.getElementById('login-password').value;
+const SCHOOL_SESSION_STORAGE_KEY = 'plego_school_session';
 
-  if (!email || !password) return;
+function buildSchoolUserFromAccount(schoolAcc, authUserId = null) {
+  if (!schoolAcc) return null;
+  const schObj = Array.isArray(schoolAcc.schools) ? schoolAcc.schools[0] : schoolAcc.schools;
+  const resolvedKey = schoolAcc.school_key || schObj?.school_key ||
+    (typeof resolveSchoolKeyFromRecord === 'function'
+      ? resolveSchoolKeyFromRecord({ name: schObj?.name || '', school_key: schoolAcc.school_key })
+      : (typeof getStudentSchoolKey === 'function' ? getStudentSchoolKey({ schoolId: schoolAcc.school_id, className: schObj?.name || '' }) : 'early_step'));
+  return {
+    id: authUserId || schoolAcc.auth_id || schoolAcc.id,
+    schoolAccountId: schoolAcc.id,
+    email: String(schoolAcc.email || '').toLowerCase(),
+    name: schoolAcc.full_name || schObj?.name || schoolAcc.email,
+    role: 'school',
+    schoolId: schoolAcc.school_id || schObj?.id || null,
+    schoolKey: resolvedKey,
+    schoolName: schObj?.name || SCHOOL_REPORT_PRESETS?.[resolvedKey]?.schoolName || 'Sekolah Mitra',
+    classInfo: schObj?.name || (state.lang === 'id' ? 'Akun Sekolah' : 'School Account'),
+  };
+}
+
+async function tryTableSchoolLogin(email, password) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanPass = String(password || '').trim();
+  if (!cleanEmail || !cleanPass) return { matched: false, wrongPassword: false };
+
+  let schoolAcc = (state.schoolAccounts || []).find(
+    a => String(a.email || '').trim().toLowerCase() === cleanEmail && a.is_active !== false
+  ) || null;
+
+  if (!schoolAcc && typeof sb !== 'undefined' && sb) {
+    const { data, error } = await sb.from('school_accounts')
+      .select('id, auth_id, full_name, email, password, school_id, school_key, is_active, schools(id, name, school_key, assessment_mode, attendance_target_pct)')
+      .ilike('email', cleanEmail)
+      .eq('is_active', true)
+      .maybeSingle();
+    if (!error && data) {
+      schoolAcc = data;
+    }
+  }
+
+  if (!schoolAcc) return { matched: false, wrongPassword: false };
+  const expectedPass = String(schoolAcc.password ?? 'plego123').trim();
+  if (expectedPass !== cleanPass) {
+    return { matched: false, wrongPassword: true };
+  }
+
+  const user = buildSchoolUserFromAccount(schoolAcc);
+  return { matched: true, wrongPassword: false, user };
+}
+
+async function restoreSchoolSession() {
   try {
+    const raw = localStorage.getItem(SCHOOL_SESSION_STORAGE_KEY);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    if (!saved || saved.role !== 'school' || !saved.email) return false;
+
+    if (typeof sb !== 'undefined' && sb) {
+      const { data, error } = await sb.from('school_accounts')
+        .select('id, auth_id, full_name, email, school_id, school_key, is_active, schools(id, name, school_key, assessment_mode, attendance_target_pct)')
+        .ilike('email', String(saved.email).trim().toLowerCase())
+        .eq('is_active', true)
+        .maybeSingle();
+      if (!error && data) {
+        const refreshedUser = buildSchoolUserFromAccount(data);
+        executeLogin(refreshedUser);
+        return true;
+      }
+      if (!error && !data) {
+        localStorage.removeItem(SCHOOL_SESSION_STORAGE_KEY);
+        return false;
+      }
+    }
+
+    executeLogin(saved);
+    return true;
+  } catch (err) {
+    console.warn('[Session] restoreSchoolSession warning:', err);
+    return false;
+  }
+}
+
+async function handleLoginSubmit(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  const emailEl = document.getElementById('login-email');
+  const passwordEl = document.getElementById('login-password');
+  const email = (emailEl?.value || '').trim().toLowerCase();
+  const password = passwordEl?.value || '';
+
+  if (!email || !password) {
+    showToast(
+      state.lang === 'id'
+        ? 'Masukkan email dan kata sandi terlebih dahulu.'
+        : 'Please enter both email and password.',
+      '⚠️'
+    );
+    return;
+  }
+
+  try {
+    // 1. Cek akun sekolah berbasis tabel public.school_accounts terlebih dahulu
+    const tableSchoolRes = await tryTableSchoolLogin(email, password).catch(() => ({ matched: false, wrongPassword: false }));
+    if (tableSchoolRes.matched && tableSchoolRes.user) {
+      executeLogin(tableSchoolRes.user);
+      return;
+    }
+    if (tableSchoolRes.wrongPassword) {
+      showToast(
+        state.lang === 'id'
+          ? 'Kata sandi akun sekolah salah. Silakan periksa kembali.'
+          : 'Incorrect school account password. Please try again.',
+        '⚠️'
+      );
+      return;
+    }
+
+    // 2. Autentikasi Supabase Auth untuk Admin, Tutor, dan Orang Tua tertaut
     const { data: authData, error: authError } = await sb.auth.signInWithPassword({ email, password });
     if (authError) throw authError;
     if (!authData?.user) throw new Error('Supabase Auth returned no user.');
@@ -1192,26 +1316,47 @@ async function handleLoginSubmit(e) {
       return;
     }
 
+    const { data: schoolAcc, error: schoolAccError } = await sb.from('school_accounts')
+      .select('id, auth_id, full_name, email, school_id, school_key, is_active, schools(id, name, school_key, assessment_mode, attendance_target_pct)')
+      .ilike('email', userEmail)
+      .eq('is_active', true)
+      .maybeSingle();
+    if (!schoolAccError && schoolAcc) {
+      executeLogin(buildSchoolUserFromAccount(schoolAcc, authData.user.id));
+      return;
+    }
+
     const { error: signOutError } = await sb.auth.signOut();
     if (signOutError) throw signOutError;
     showToast(state.lang === 'id'
-      ? 'Akun ini belum terhubung ke profil orang tua, tutor, atau administrator.'
-      : 'This account is not linked to a parent, tutor, or administrator profile.', '⚠️');
+      ? 'Akun ini belum terhubung ke profil orang tua, tutor, sekolah, atau administrator.'
+      : 'This account is not linked to a parent, tutor, school, or administrator profile.', '⚠️');
   } catch (error) {
     console.warn('[Supabase] account login failed:', error);
-    const { error: signOutError } = await sb.auth.signOut();
-    if (signOutError) console.warn('[Supabase] sign-out after failed login failed:', signOutError);
-    const errMsg = String(error.message || error || '');
-    if (errMsg.toLowerCase().includes('email not confirmed')) {
+    try {
+      await sb.auth.signOut();
+    } catch (signOutError) {
+      console.warn('[Supabase] sign-out after failed login failed:', signOutError);
+    }
+    const errMsg = String(error?.message || error || '');
+    const lowerErr = errMsg.toLowerCase();
+    if (lowerErr.includes('email not confirmed')) {
       showToast(
         state.lang === 'id'
-          ? 'Login gagal: Email belum dikonfirmasi di Supabase. Silakan konfirmasi akun di Supabase Dashboard (Auth > Users > titik tiga > Confirm email) atau matikan "Confirm email" di Auth > Providers > Email.'
+          ? 'Login gagal: Email belum dikonfirmasi di Supabase. Silakan konfirmasi akun di Supabase Dashboard (Auth > Users > Confirm email).'
           : 'Login failed: Email not confirmed. Please confirm this user in Supabase Dashboard.',
+        '⚠️'
+      );
+    } else if (lowerErr.includes('invalid login credentials')) {
+      showToast(
+        state.lang === 'id'
+          ? 'Email atau kata sandi salah. Periksa kembali akun staf/sekolah Anda.'
+          : 'Invalid email or password. Please check your staff or school credentials.',
         '⚠️'
       );
     } else {
       showToast(
-        `${state.lang === 'id' ? 'Login database gagal' : 'Database login failed'}: ${errMsg}`,
+        `${state.lang === 'id' ? 'Login gagal' : 'Login failed'}: ${errMsg}`,
         '⚠️'
       );
     }
@@ -1252,6 +1397,42 @@ async function quickLoginDemo(role) {
   }
 
   switchLoginTab('staff');
+  if (role === 'school') {
+    let demoEmail = '';
+    let demoPassword = '';
+    try {
+      const { data, error } = await sb.from('school_accounts')
+        .select('email, password, school_key')
+        .eq('is_active', true)
+        .limit(10);
+      if (!error && Array.isArray(data) && data.length > 0) {
+        const preferred = data.find(r => String(r.school_key || '').toLowerCase() === 'citra_alam') || data[0];
+        demoEmail = preferred.email || '';
+        demoPassword = preferred.password || 'plego123';
+      }
+    } catch (e) {
+      console.warn('[Demo] school_accounts lookup warning:', e);
+    }
+    if (!demoEmail && Array.isArray(state.schoolAccounts) && state.schoolAccounts.length > 0) {
+      const localAcc = state.schoolAccounts.find(a => a.is_active !== false) || state.schoolAccounts[0];
+      demoEmail = localAcc?.email || '';
+      demoPassword = localAcc?.password || 'plego123';
+    }
+    if (!demoEmail) {
+      showToast(
+        state.lang === 'id'
+          ? 'Belum ada akun sekolah aktif di tabel public.school_accounts.'
+          : 'No active school account found in public.school_accounts.',
+        '⚠️'
+      );
+      return;
+    }
+    document.getElementById('login-email').value = demoEmail;
+    document.getElementById('login-password').value = demoPassword;
+    await handleLoginSubmit({ preventDefault() { } });
+    return;
+  }
+
   const account = Object.prototype.hasOwnProperty.call(DEMO_ACCOUNTS, role)
     ? DEMO_ACCOUNTS[role]
     : null;
@@ -1653,7 +1834,7 @@ window.toggleParentPasswordVisibility = toggleParentPasswordVisibility;
 function togglePasswordVisibility(inputId = 'login-password', buttonEl = null) {
   const input = document.getElementById(inputId);
   if (!input) return;
-  const toggle = buttonEl || input.parentElement?.querySelector('.password-toggle');
+  const toggle = buttonEl || input.parentElement?.querySelector('.password-toggle, button');
   const isVisible = input.type === 'text';
 
   input.type = isVisible ? 'password' : 'text';
@@ -1666,6 +1847,7 @@ function togglePasswordVisibility(inputId = 'login-password', buttonEl = null) {
     if (eyeClosed) eyeClosed.classList.toggle('hidden', isVisible);
   }
 }
+window.togglePasswordVisibility = togglePasswordVisibility;
 
 function executeLogin(user) {
   state.currentUser = user;
@@ -1687,6 +1869,22 @@ function executeLogin(user) {
       showToast(`${state.lang === 'id' ? 'Gagal memuat data anak' : 'Could not load child data'}: ${error.message || error}`, '⚠️');
     });
     showToast(state.lang === 'id' ? `Masuk sebagai orang tua: ${user.name}` : `Signed in as parent: ${user.name}`, '👨‍👩‍👦');
+  } else if (user.role === 'school') {
+    try {
+      localStorage.setItem(SCHOOL_SESSION_STORAGE_KEY, JSON.stringify(user));
+    } catch (_) { }
+    if (user.schoolKey) {
+      state.schoolReportFilters.schoolKey = user.schoolKey;
+    }
+    state.schoolReportFilters.classId = 'all';
+    state.schoolReportFilters.period = 'all';
+    state.schoolReportFilters.attention = 'all';
+    navigateTo('schoolReport');
+    loadAllFromSupabase().catch(error => {
+      console.warn('[Supabase] school data load failed:', error);
+      showToast(`${state.lang === 'id' ? 'Gagal memuat data sekolah' : 'Could not load school data'}: ${error.message || error}`, '⚠️');
+    });
+    showToast(state.lang === 'id' ? `Masuk sebagai sekolah: ${user.schoolName || user.name}` : `Signed in as school: ${user.schoolName || user.name}`, '🏫');
   } else {
     navigateTo('dashboard');
     loadAllFromSupabase().catch(error => {
@@ -1707,6 +1905,8 @@ function toggleProfileDropdown() {
 function handleBrandClick() {
   if (state.currentUser?.role === 'parent') {
     navigateTo('parentHub');
+  } else if (state.currentUser?.role === 'school') {
+    navigateTo('schoolReport');
   } else {
     navigateTo('dashboard');
   }
@@ -1733,6 +1933,17 @@ function configureRolePrivacy(role) {
           <button onclick="navigateTo('studentReport')" id="nav-studentReport" class="nav-item border-b-2 border-transparent text-forest-light hover:text-forest px-4 py-3 flex items-center gap-1.5 whitespace-nowrap">
             <span>${t('nav.studentReport') || 'Jurnal Belajar'}</span>
           </button>`;
+  } else if (role === 'school') {
+    contextBadge.classList.add('hidden');
+    document.getElementById('parent-preview-picker-wrap')?.classList.add('hidden');
+    badgeAppMode.textContent = state.lang === 'id' ? 'Rapor Sekolah' : 'School Portal';
+    badgeAppMode.className = 'text-xs uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-sage/15 text-sage-700 font-bold';
+    const parentSettingsBtn = document.getElementById('dropdown-parent-settings-btn');
+    if (parentSettingsBtn) parentSettingsBtn.classList.add('hidden');
+    nav.innerHTML = `
+          <button onclick="navigateTo('schoolReport')" id="nav-schoolReport" class="nav-item active border-b-2 border-sage text-sage px-4 py-3 flex items-center gap-1.5 whitespace-nowrap">
+            <span>${state.lang === 'id' ? 'Rapor Sekolah' : 'School Report'}</span>
+          </button>`;
   } else {
     contextBadge.classList.remove('hidden');
     document.getElementById('parent-preview-picker-wrap').classList.remove('hidden');
@@ -1753,6 +1964,7 @@ function configureRolePrivacy(role) {
           <button onclick="navigateTo('planner')" id="nav-planner" class="nav-item border-b-2 border-transparent text-forest-light hover:text-forest px-4 py-3 flex items-center gap-2 whitespace-nowrap"><span>${t('nav.planner')}</span></button>
           <button onclick="navigateTo('observations')" id="nav-observations" class="nav-item border-b-2 border-transparent text-forest-light hover:text-forest px-4 py-3 flex items-center gap-2 whitespace-nowrap"><span>${t('nav.observations')}</span></button>
           <button onclick="navigateTo('studentReport')" id="nav-studentReport" class="nav-item border-b-2 border-transparent text-forest-light hover:text-forest px-4 py-3 flex items-center gap-1.5 whitespace-nowrap"><span>${t('nav.studentReport') || 'Jurnal Belajar'}</span></button>
+          <button onclick="navigateTo('schoolReport')" id="nav-schoolReport" class="nav-item border-b-2 border-transparent text-forest-light hover:text-forest px-4 py-3 flex items-center gap-1.5 whitespace-nowrap"><span>${state.lang === 'id' ? 'Rapor Sekolah' : 'School Report'}</span></button>
           ${adminNavItems}`;
 
     document.querySelector('#view-curriculum [onclick="openAddCurriculumModal()"]')
@@ -1771,6 +1983,9 @@ function configureRolePrivacy(role) {
   }
 }
 async function logout() {
+  try {
+    localStorage.removeItem(SCHOOL_SESSION_STORAGE_KEY);
+  } catch (_) { }
   const { error } = await sb.auth.signOut();
   if (error) {
     console.warn('[Supabase] sign out failed:', error);
@@ -2211,36 +2426,37 @@ function isMissionObservedForStudent(mission, studentObsList) {
   }
 
   for (const obs of studentObsList) {
-    // 1b. Curriculum unit ID match
+    // Never match an observation that is explicitly linked to a DIFFERENT scheduled session
+    const obsSchedId = String(obs.schedule_id || obs.scheduleId || '').toLowerCase();
+    if (obsSchedId && mSchedIds.size > 0 && !mSchedIds.has(obsSchedId)) {
+      continue;
+    }
+
+    // 1b. Curriculum unit ID match (only if obs has no conflicting schedule_id)
     const obsUnitId = String(obs.curriculum_unit_id || obs.unit_id || obs.activity_id || obs.mission_id || '').toLowerCase();
     if (obsUnitId && mUnitIds.has(obsUnitId)) {
       return { isObserved: true, observation: obs };
     }
 
-    // 2. Title matching
+    // 2. Title matching (strict enough to avoid mixing Misi 1 / Misi 4 / Misi 5)
     const obsTitles = [obs.milestone, obs.title, obs.activity_title].filter(Boolean);
     const obsCleanTitles = obsTitles.map(cleanObservationTitle).filter(Boolean);
     const obsCoreWords = obsTitles.flatMap(extractObservationCoreWords);
 
-    // 2a. Clean title exact match or substring
+    // 2a. Clean title exact match
     for (const mt of mCleanTitles) {
       for (const ot of obsCleanTitles) {
         if (mt === ot) return { isObserved: true, observation: obs };
-        if (mt.length >= 5 && ot.length >= 5 && (mt.includes(ot) || ot.includes(mt))) {
-          return { isObserved: true, observation: obs };
-        }
       }
     }
 
-    // 2b. Core keyword overlap (e.g. 'mandalika', 'wakatobi', 'kintamani')
+    // 2b. Unique distinctive island/mission keyword overlap (only if no conflicting mission number)
     const commonWords = mCoreWords.filter(w => obsCoreWords.includes(w));
-    if (commonWords.length >= 1) {
-      if (commonWords.length >= 2 || commonWords.some(w => distinctiveKeywords.includes(w))) {
-        return { isObserved: true, observation: obs };
-      }
+    if (commonWords.some(w => distinctiveKeywords.includes(w))) {
+      return { isObserved: true, observation: obs };
     }
 
-    // 3. Date match if both have valid schedule date + at least 1 keyword
+    // 3. Date match if both have valid schedule date + substring/keyword match
     const obsDate = String(obs.created_at || obs.date || '').slice(0, 10);
     if (mDate && obsDate && mDate === obsDate && commonWords.length >= 1) {
       return { isObserved: true, observation: obs };
@@ -2341,6 +2557,11 @@ function navigateTo(viewName) {
     viewName = 'parentHub';
     showToast('Akses dibatasi untuk akun orang tua', '🔒');
   }
+  // If user is school, allow only schoolReport.
+  if (state.currentUser?.role === 'school' && viewName !== 'schoolReport') {
+    viewName = 'schoolReport';
+    showToast(state.lang === 'id' ? 'Akses dibatasi untuk akun sekolah' : 'Access restricted to school report', '🔒');
+  }
 
   if (viewName === 'admins' || viewName === 'tutors') {
     switchAdminTab(viewName);
@@ -2354,7 +2575,7 @@ function navigateTo(viewName) {
   state.currentView = viewName;
   document.getElementById('profile-dropdown')?.classList.add('hidden');
 
-  ['dashboard', 'curriculum', 'planner', 'observations', 'parentHub', 'adminManagement', 'studentReport'].forEach(v => {
+  ['dashboard', 'curriculum', 'planner', 'observations', 'parentHub', 'adminManagement', 'studentReport', 'schoolReport'].forEach(v => {
     const el = document.getElementById(`view-${v}`);
     if (el) el.classList.add('hidden');
   });
@@ -2389,6 +2610,7 @@ function renderView() {
     case 'observations': renderObservations(); break;
     case 'parentHub': renderParentHub(); break;
     case 'studentReport': renderStudentReport(); break;
+    case 'schoolReport': renderSchoolReport(); break;
   }
 }
 
@@ -10076,6 +10298,7 @@ const SCHOOL_REPORT_PRESETS = {
   early_step: {
     id: 'early_step',
     category: 'tk',
+    assessmentMode: 'checklist',
     displayName: 'Early Step',
     name: 'Early Step Preschool & Kindergarten',
     shortName: 'Early Step',
@@ -10095,6 +10318,7 @@ const SCHOOL_REPORT_PRESETS = {
   azhari: {
     id: 'azhari',
     category: 'sd',
+    assessmentMode: 'scores',
     displayName: 'Azhari',
     name: 'Azhari Islamic School Lebak Bulus',
     shortName: 'Azhari',
@@ -10113,6 +10337,7 @@ const SCHOOL_REPORT_PRESETS = {
   masa_kecil: {
     id: 'masa_kecil',
     category: 'tk',
+    assessmentMode: 'checklist',
     displayName: 'Masa Kecil',
     name: 'Masa Kecil',
     shortName: 'Masa Kecil',
@@ -10131,6 +10356,7 @@ const SCHOOL_REPORT_PRESETS = {
   citra_alam: {
     id: 'citra_alam',
     category: 'sd',
+    assessmentMode: 'checklist',
     displayName: 'Citra Alam',
     name: 'Citra Alam Ciganjur',
     shortName: 'Citra Alam',
@@ -10150,6 +10376,7 @@ const SCHOOL_REPORT_PRESETS = {
   miftahul_ulum: {
     id: 'miftahul_ulum',
     category: 'sd',
+    assessmentMode: 'scores',
     displayName: 'Miftahul Ulum',
     name: 'Miftahul Ulum Cinere Depok',
     shortName: 'Miftahul Ulum',
@@ -10444,13 +10671,94 @@ function isPrimarySchool(schoolKey, student) {
   return false;
 }
 
-function getScorePredicate(score) {
+function getDefaultSchoolReportMode(schoolKey, student) {
+  const key = String(schoolKey || '').toLowerCase();
+  const preset = SCHOOL_REPORT_PRESETS[key];
+  if (preset && preset.assessmentMode) {
+    return preset.assessmentMode;
+  }
+  if (key === 'citra_alam' || key === 'masa_kecil' || key === 'early_step') {
+    return 'checklist';
+  }
+  return isPrimarySchool(schoolKey, student) ? 'scores' : 'checklist';
+}
+
+function resolveReportAssessmentMode(schoolKey, student, activeData) {
+  const ratings = activeData?.skillRatings;
+  if (ratings && (ratings._explicitMode === 'checklist' || ratings._explicitMode === 'scores')) {
+    return ratings._explicitMode;
+  }
+  if (String(schoolKey || '').toLowerCase() === 'citra_alam') {
+    return 'checklist';
+  }
+  if (ratings?._format === 'checklist') return 'checklist';
+  if (ratings?._format === 'sd') return 'scores';
+  return getDefaultSchoolReportMode(schoolKey, student);
+}
+
+function applyEditReportAssessmentModeUI(mode, activeData = null) {
+  const useScores = mode === 'scores';
+  const tkSkillSection = document.getElementById('edit-report-skills-tk-section');
+  const sdSkillSection = document.getElementById('edit-report-skills-sd-section');
+  const notesLabel = document.getElementById('edit-report-notes-label');
+  const notesInput = document.getElementById('edit-report-notes');
+  const modeSelect = document.getElementById('edit-report-assessment-mode');
+  if (modeSelect && modeSelect.value !== mode) {
+    modeSelect.value = mode;
+  }
+
+  if (useScores) {
+    if (tkSkillSection) tkSkillSection.style.display = 'none';
+    if (sdSkillSection) sdSkillSection.classList.remove('hidden');
+    if (notesLabel) notesLabel.textContent = 'Saran Pengampu (1 Poin per Baris)';
+    if (notesInput) {
+      notesInput.placeholder = 'Tuliskan poin-poin saran pengampu (1 poin per baris)...';
+      if (activeData) notesInput.value = activeData.developmentNotes || '';
+    }
+    if (activeData) {
+      const scores = activeData.skillRatings?.scores || {
+        keterlibatan_aktif: 95,
+        kreatif: 92,
+        digital_innovation: 90,
+        problem_solving: 88,
+        collaboration: 90
+      };
+      setSdScoreInput('aktif', scores.keterlibatan_aktif ?? 95);
+      setSdScoreInput('kreatif', scores.kreatif ?? (scores.eksplorasi_alat ?? 92));
+      setSdScoreInput('digital', scores.digital_innovation ?? (scores.digital_inquiry ?? 90));
+      setSdScoreInput('problem', scores.problem_solving ?? (scores.kemandirian_fokus ?? 88));
+      setSdScoreInput('collab', scores.collaboration ?? (scores.kolaborasi_sosial ?? 90));
+    }
+  } else {
+    if (tkSkillSection) tkSkillSection.style.display = '';
+    if (sdSkillSection) sdSkillSection.classList.add('hidden');
+    if (notesLabel) notesLabel.textContent = 'Catatan Perkembangan Siswa (Deskriptif)';
+    if (notesInput) {
+      notesInput.placeholder = 'Tuliskan ulasan naratif mengenai perkembangan fokus, antusiasme, dan kemandirian siswa...';
+      if (activeData) notesInput.value = activeData.developmentNotes || '';
+    }
+    if (activeData) {
+      renderEditReportSkillMatrix(activeData.skillRatings);
+    } else {
+      renderEditReportSkillMatrix(window.__lastEditReportRatings || {});
+    }
+  }
+}
+
+function handleReportAssessmentModeChange(mode) {
+  const normalized = mode === 'scores' ? 'scores' : 'checklist';
+  applyEditReportAssessmentModeUI(normalized, null);
+}
+window.handleReportAssessmentModeChange = handleReportAssessmentModeChange;
+
+function getScorePredicate(score, lang = 'id') {
   const num = parseInt(score, 10);
-  if (isNaN(num)) return 'Mahir';
-  if (num >= 93) return 'Sangat Mahir';
-  if (num >= 85) return 'Mahir';
-  if (num >= 75) return 'Berkembang';
-  return 'Perlu Bimbingan';
+  const isEn = lang === 'en';
+  if (isNaN(num)) return isEn ? 'Proficient' : 'Mahir';
+  if (num >= 90) return isEn ? 'Very Proficient' : 'Sangat Mahir';
+  if (num >= 81) return isEn ? 'Proficient' : 'Mahir';
+  if (num >= 71) return isEn ? 'Moderately Proficient' : 'Cukup Mahir';
+  return isEn ? 'Needs Guidance' : 'Perlu Bimbingan';
 }
 
 function getSdSkillNarrative(skillKey, predicate, score, lang = 'id') {
@@ -10520,8 +10828,8 @@ function getSdSkillNarrative(skillKey, predicate, score, lang = 'id') {
         ? 'Outstanding team communicator, deeply values peer ideas, and fosters a harmonious collaborative atmosphere.'
         : 'Sangat komunikatif, menghargai ide teman, dan mampu membangun kerja sama tim yang harmonis.',
       'mahir': isEn
-        ? 'Cooperates effectively, shares tools courteously, and divides group roles constructively.'
-        : 'Mampu bekerja sama, berbagi alat kerja dengan tertib, dan berkontribusi baik dalam tim.',
+        ? 'Works well with peers, shares materials politely, and contributes positively to group builds.'
+        : 'Mampu bekerja sama dengan baik bersama teman, berbagi alat, dan berkontribusi dalam kelompok.',
       'berkembang': isEn
         ? 'Participates in group tasks and learns to take turns with occasional reminders from tutors.'
         : 'Mulai dapat bekerja sama dalam kelompok walaupun sesekali perlu diingatkan untuk berbagi.',
@@ -10533,10 +10841,18 @@ function getSdSkillNarrative(skillKey, predicate, score, lang = 'id') {
 
   const skillData = narratives[skillKey] || narratives.keterlibatan_aktif;
   let key = 'mahir';
-  if (p.includes('sangat') || (!isNaN(num) && num >= 93)) key = 'sangat mahir';
-  else if (p.includes('berkembang') || (!isNaN(num) && num >= 75 && num < 85)) key = 'berkembang';
-  else if (p.includes('bimbingan') || p.includes('perlu') || (!isNaN(num) && num < 75)) key = 'perlu bimbingan';
-  else key = 'mahir';
+  if (!isNaN(num)) {
+    if (num >= 90) key = 'sangat mahir';
+    else if (num >= 81) key = 'mahir';
+    else if (num >= 71) key = 'berkembang';
+    else key = 'perlu bimbingan';
+  } else if (p.includes('sangat') || p.includes('very')) {
+    key = 'sangat mahir';
+  } else if (p.includes('cukup') || p.includes('moderately') || p.includes('berkembang')) {
+    key = 'berkembang';
+  } else if (p.includes('bimbingan') || p.includes('perlu') || p.includes('needs')) {
+    key = 'perlu bimbingan';
+  }
 
   return skillData[key] || (isEn ? 'Demonstrates solid mastery of this learning domain.' : 'Menunjukkan capaian yang baik dan terarah pada domain pembelajaran ini.');
 }
@@ -10601,84 +10917,52 @@ function findReportStudent(studentId) {
 
       const defaultObjectives = isSdStudent ? {
         id: [
-          'mengenali berbagai jenis input sederhana, seperti tombol, sensor cahaya, dan sensor gerak',
-          'mengenali berbagai jenis output sederhana, seperti LED, buzzer, dan motor',
-          'menunjukkan pemahaman cara kerja Tilt Sensor sebagai input untuk mengaktifkan output',
-          'mencoba menggunakan Motor DC sebagai aktuator untuk menghasilkan gerakan',
-          'membuat rangkaian sederhana yang menghubungkan sensor sebagai input dan aktuator sebagai output'
+          'Mengenali berbagai jenis input sederhana, seperti tombol, sensor cahaya, dan sensor gerak.',
+          'Mengenali berbagai jenis output sederhana, seperti LED, buzzer, dan motor.',
+          'Menunjukkan pemahaman cara kerja Tilt Sensor sebagai input untuk mengaktifkan output.',
+          'Mencoba menggunakan Motor DC sebagai aktuator untuk menghasilkan gerakan.',
+          'Membuat rangkaian sederhana yang menghubungkan sensor sebagai input dan aktuator sebagai output.'
         ],
         en: [
-          'recognize various types of simple inputs, such as buttons, light sensors, and motion sensors',
-          'recognize various types of simple outputs, such as LEDs, buzzers, and motors',
-          'demonstrate understanding of how Tilt Sensors work as inputs to trigger outputs',
-          'experiment using DC Motors as actuators to generate movement',
-          'create simple circuits connecting sensors as inputs and actuators as outputs'
+          'Identify various basic input components, such as buttons, light sensors, and motion sensors.',
+          'Recognize basic output components, such as LEDs, buzzers, and DC motors.',
+          'Demonstrate understanding of how a Tilt Sensor works as an input to trigger outputs.',
+          'Use a DC Motor as an actuator to produce mechanical motion.',
+          'Build a simple circuit connecting sensors as inputs and actuators as outputs.'
         ]
       } : {
         id: [
-          'Mengenal tombol dan sensor sederhana (sensor cahaya & sensor gerak).',
-          'Mengenal alat penanda sederhana, seperti lampu LED, suara buzzer, dan dinamo penggerak.',
-          'Belajar cara kerja sensor miring (tilt sensor) untuk menyalakan lampu atau suara saat posisinya dimiringkan.',
-          'Menggunakan dinamo kecil (motor DC) untuk membuat rakitan bisa berputar dan bergerak.',
-          'Belajar menyambungkan sensor dan alat penggerak sederhana agar rakitan bisa bekerja otomatis.'
+          'Mengenal konsep dasar mekanika, keseimbangan, dan eksplorasi STEM secara konkret.',
+          'Melatih koordinasi motorik halus dan ketekunan dalam merakit model STEM.',
+          'Menunjukkan rasa ingin tahu, kreativitas, dan kerja sama selama kegiatan berlangsung.'
         ],
         en: [
-          'Recognize simple buttons and sensors (light sensor & motion sensor).',
-          'Recognize simple signaling tools such as LED lights, buzzer sound, and drive motor.',
-          'Learn how tilt sensors trigger sound or lights when tilted.',
-          'Use small DC motors to make assembled models rotate and move.',
-          'Connect sensors with motorized components to create automated actions.'
+          'Recognize basic mechanics, balance, and hands-on STEM exploration concepts.',
+          'Develop fine motor coordination and focus while assembling STEM models.',
+          'Demonstrate curiosity, creativity, and collaboration during learning sessions.'
         ]
       };
 
-      const defaultSkillRatings = isSdStudent ? {
-        _format: 'sd',
-        scores: {
-          keterlibatan_aktif: 95,
-          kreatif: 92,
-          digital_innovation: 90,
-          problem_solving: 88,
-          collaboration: 90
-        },
-        predicates: {
-          keterlibatan_aktif: 'Sangat Mahir',
-          kreatif: 'Mahir',
-          digital_innovation: 'Mahir',
-          problem_solving: 'Mahir',
-          collaboration: 'Sangat Mahir'
-        }
-      } : {
-        keterlibatan_aktif: 'mandiri_berinisiatif',
-        kreatif: 'mandiri',
-        digital_innovation: 'mandiri',
-        problem_solving: 'mandiri',
-        collaboration: 'dengan_pendampingan'
-      };
-
-      const defaultNarrative = isSdStudent ? {
-        id: 'menunjukkan keaktifan dan pemahaman yang sangat baik selama kegiatan\nterus mengembangkan kreativitas melalui berbagai proyek sederhana',
-        en: 'demonstrates active engagement and excellent understanding throughout the activities\ncontinues to develop creativity through various simple hands-on projects'
-      } : {
-        id: `${found.nickname || found.name.split(' ')[0]} menunjukkan kematangan konsentrasi dan penalaran sensori yang sangat menonjol. Ia memiliki inisiatif tinggi dalam mengeksplorasi polaritas magnetik dan mampu menyelesaikan seluruh siklus kerja secara tenang. Sikap mandiri dan ketertiban ${found.nickname || found.name.split(' ')[0]} saat merapikan aparatus patut diapresiasi.`,
-        en: `${found.nickname || found.name.split(' ')[0]} demonstrated excellent concentration and sensory reasoning. Showing proactive initiative in exploring magnetic polarities and completing work cycles calmly. Independent apparatus cleanup habits are highly commendable.`
-      };
+      const defaultPercent = schKey === 'masa_kecil' ? 90 : (isSdStudent || schKey === 'azhari' ? 92 : 100);
+      const defaultNoteId = schKey === 'masa_kecil'
+        ? '90% Kehadiran'
+        : ((isSdStudent || schKey === 'azhari') ? '11 dari 12 Pertemuan' : '12 dari 12 Pertemuan');
+      const defaultNoteEn = schKey === 'masa_kecil'
+        ? '90% Attendance'
+        : ((isSdStudent || schKey === 'azhari') ? '11 of 12 Sessions' : '12 of 12 Sessions');
 
       return {
         id: found.id,
-        name: found.name,
-        nickname: found.nickname || found.name.split(' ')[0],
+        name: found.name || found.full_name || 'Siswa',
+        age_id: found.age_id || defaultAge,
+        age_en: found.age_en || defaultAgeEn,
         schoolId: schKey,
-        className: found.className || (isSdStudent ? '1A' : 'Kelas STEM'),
-        age: defaultAge,
-        age_id: defaultAge,
-        age_en: defaultAgeEn,
+        className: found.className || '',
         learningObjectives: defaultObjectives,
-        skillRatings: defaultSkillRatings,
-        narrativeFeedback: defaultNarrative,
         attendance: {
-          percent: isSdStudent ? 92 : 100,
-          note_id: isSdStudent ? '11 dari 12 Pertemuan' : '12 dari 12 Pertemuan',
-          note_en: isSdStudent ? '11 of 12 Sessions' : '12 of 12 Sessions'
+          percent: defaultPercent,
+          note_id: defaultNoteId,
+          note_en: defaultNoteEn
         },
         gallery: []
       };
@@ -11139,8 +11423,9 @@ function renderStudentReportContent() {
   // Kategori SD ("Azhari", "Miftahul Ulum", "Citra Alam") vs PAUD / TK ("Masa Kecil", "Early Step")
   // -------------------------------------------------------------
   const isSD = isPrimarySchool(schoolKey, student);
+  const useScoresMode = resolveReportAssessmentMode(schoolKey, student, activeData) === 'scores';
 
-  if (isSD) {
+  if (useScoresMode) {
     // ============================================================
     // SD TEMPLATE (Matching User Spec & media_1794964923846_f0d3e72b.png)
     // NOTE: Tanda Tangan (TTD) dihapus khusus template SD agar bersih
@@ -11159,11 +11444,11 @@ function renderStudentReportContent() {
     };
 
     const sdPredicates = {
-      keterlibatan_aktif: activeData.skillRatings?.predicates?.keterlibatan_aktif || getScorePredicate(sdScores.keterlibatan_aktif),
-      kreatif: activeData.skillRatings?.predicates?.kreatif || getScorePredicate(sdScores.kreatif),
-      digital_innovation: activeData.skillRatings?.predicates?.digital_innovation || getScorePredicate(sdScores.digital_innovation),
-      problem_solving: activeData.skillRatings?.predicates?.problem_solving || getScorePredicate(sdScores.problem_solving),
-      collaboration: activeData.skillRatings?.predicates?.collaboration || getScorePredicate(sdScores.collaboration)
+      keterlibatan_aktif: getScorePredicate(sdScores.keterlibatan_aktif, lang),
+      kreatif: getScorePredicate(sdScores.kreatif, lang),
+      digital_innovation: getScorePredicate(sdScores.digital_innovation, lang),
+      problem_solving: getScorePredicate(sdScores.problem_solving, lang),
+      collaboration: getScorePredicate(sdScores.collaboration, lang)
     };
 
     let saranList = [];
@@ -11942,15 +12227,25 @@ function getActiveReportValues(student, term) {
 
   // 2. Skill Ratings
   let skillRatings = {};
+  const defaultMode = getDefaultSchoolReportMode(schoolKey, student);
   if (savedReport && savedReport.skill_ratings && typeof savedReport.skill_ratings === 'object') {
     skillRatings = savedReport.skill_ratings;
   } else if (student.skillRatings) {
     skillRatings = student.skillRatings;
-  } else if (isSD) {
+  } else if (defaultMode === 'scores') {
     skillRatings = {
       _format: 'sd',
       scores: { keterlibatan_aktif: 95, kreatif: 92, digital_innovation: 90, problem_solving: 88, collaboration: 90 },
-      predicates: { keterlibatan_aktif: 'Sangat Mahir', kreatif: 'Mahir', digital_innovation: 'Mahir', problem_solving: 'Mahir', collaboration: 'Sangat Mahir' }
+      predicates: { keterlibatan_aktif: 'Sangat Mahir', kreatif: 'Sangat Mahir', digital_innovation: 'Sangat Mahir', problem_solving: 'Mahir', collaboration: 'Sangat Mahir' }
+    };
+  } else {
+    skillRatings = {
+      _format: 'checklist',
+      keterlibatan_aktif: 'mandiri',
+      kreatif: 'mandiri',
+      digital_innovation: 'mandiri',
+      problem_solving: 'mandiri',
+      collaboration: 'mandiri'
     };
   }
 
@@ -12141,45 +12436,10 @@ function openEditReportModal() {
     objInput.value = Array.isArray(activeData.objectives) ? activeData.objectives.join('\n') : '';
   }
 
-  // 4. Toggle & Populate Skill Section (TK Matrix vs SD Scores)
-  const tkSkillSection = document.getElementById('edit-report-skills-tk-section');
-  const sdSkillSection = document.getElementById('edit-report-skills-sd-section');
-  const notesLabel = document.getElementById('edit-report-notes-label');
-  const notesInput = document.getElementById('edit-report-notes');
-
-  if (isSD) {
-    if (tkSkillSection) tkSkillSection.style.display = 'none';
-    if (sdSkillSection) sdSkillSection.classList.remove('hidden');
-    if (notesLabel) notesLabel.textContent = 'Saran Pengampu (1 Poin per Baris)';
-    if (notesInput) {
-      notesInput.placeholder = 'Tuliskan poin-poin saran pengampu (1 poin per baris)...';
-      notesInput.value = activeData.developmentNotes || '';
-    }
-
-    const scores = activeData.skillRatings?.scores || {
-      keterlibatan_aktif: 95,
-      kreatif: 92,
-      digital_innovation: 90,
-      problem_solving: 88,
-      collaboration: 90
-    };
-
-    setSdScoreInput('aktif', scores.keterlibatan_aktif ?? 95);
-    setSdScoreInput('kreatif', scores.kreatif ?? (scores.eksplorasi_alat ?? 92));
-    setSdScoreInput('digital', scores.digital_innovation ?? (scores.digital_inquiry ?? 90));
-    setSdScoreInput('problem', scores.problem_solving ?? (scores.kemandirian_fokus ?? 88));
-    setSdScoreInput('collab', scores.collaboration ?? (scores.kolaborasi_sosial ?? 90));
-  } else {
-    if (tkSkillSection) tkSkillSection.style.display = '';
-    if (sdSkillSection) sdSkillSection.classList.add('hidden');
-    if (notesLabel) notesLabel.textContent = 'Catatan Perkembangan Siswa (Deskriptif)';
-    if (notesInput) {
-      notesInput.placeholder = 'Tuliskan ulasan naratif mengenai perkembangan fokus, antusiasme, dan kemandirian siswa...';
-      notesInput.value = activeData.developmentNotes || '';
-    }
-    // Render and Populate Skill Matrix Table
-    renderEditReportSkillMatrix(activeData.skillRatings);
-  }
+  // 4. Toggle & Populate Skill Section (Checklist Matrix vs Numeric Scores)
+  const activeMode = resolveReportAssessmentMode(schoolKey, student, activeData);
+  window.__lastEditReportRatings = activeData.skillRatings || {};
+  applyEditReportAssessmentModeUI(activeMode, activeData);
 
   // 6. Fill Attendance Sessions
   const attMatch = String(activeData.attendanceDisplay || '').match(/(\d+)\s*dari\s*(\d+)/i);
@@ -12226,9 +12486,11 @@ async function handleSaveStudentReportSubmit(event) {
     return;
   }
 
-  // 2. Skill ratings matrix (Conditional: TK vs SD)
+  // 2. Skill ratings matrix (Mode: Checklist vs Numeric Scores)
+  const selectedMode = document.getElementById('edit-report-assessment-mode')?.value
+    || resolveReportAssessmentMode(schoolKey, student, null);
   let skill_ratings = {};
-  if (isSD) {
+  if (selectedMode === 'scores') {
     const aktifScore = parseInt(document.getElementById('edit-report-sd-aktif')?.value, 10) || 95;
     const kreatifScore = parseInt(document.getElementById('edit-report-sd-kreatif')?.value, 10) || 92;
     const digitalScore = parseInt(document.getElementById('edit-report-sd-digital')?.value, 10) || 90;
@@ -12237,6 +12499,7 @@ async function handleSaveStudentReportSubmit(event) {
 
     skill_ratings = {
       _format: 'sd',
+      _explicitMode: 'scores',
       scores: {
         keterlibatan_aktif: aktifScore,
         kreatif: kreatifScore,
@@ -12253,6 +12516,10 @@ async function handleSaveStudentReportSubmit(event) {
       }
     };
   } else {
+    skill_ratings = {
+      _format: 'checklist',
+      _explicitMode: 'checklist'
+    };
     SKILL_COLUMNS.forEach(col => {
       const checked = document.querySelector(`input[name="skill_${col.key}"]:checked`);
       skill_ratings[col.key] = checked ? checked.value : 'mandiri';
@@ -13239,6 +13506,7 @@ async function loadAllFromSupabase() {
     observations: false,
   };
   const isParent = state.currentUser?.role === 'parent';
+  const isSchool = state.currentUser?.role === 'school';
   if (!isParent || state.students.length === 0) {
     state.students = [];
     state.allStudents = [];
@@ -13254,10 +13522,13 @@ async function loadAllFromSupabase() {
   state.databaseRecentObservationCount = null;
   state.observationsLog = [];
 
+  if (typeof loadSchoolsFromSupabase === 'function') {
+    await loadSchoolsFromSupabase(true);
+  }
   const studentsLoaded = await loadStudentsFromSupabase(true);
   const classesLoaded = await loadClassesFromSupabase(true);
-  const adminsLoaded = isParent ? null : await loadAdminsFromSupabase(true);
-  const tutorsLoaded = isParent ? null : await loadTutorsFromSupabase(true);
+  const adminsLoaded = (isParent || isSchool) ? null : await loadAdminsFromSupabase(true);
+  const tutorsLoaded = (isParent || isSchool) ? null : await loadTutorsFromSupabase(true);
   renderClassSelector();
   const scheduleLoaded = await loadScheduleFromSupabase(true);
   const curriculumLoaded = await loadCurriculumFromSupabase(
@@ -13267,7 +13538,10 @@ async function loadAllFromSupabase() {
     true
   );
   const observationsLoaded = await loadObservationsFromSupabase(true);
-  const results = isParent
+  if (!isParent && typeof loadSchoolReportDataFromSupabase === 'function') {
+    await loadSchoolReportDataFromSupabase(true);
+  }
+  const results = (isParent || isSchool)
     ? [studentsLoaded, classesLoaded, scheduleLoaded, curriculumLoaded, observationsLoaded]
     : [studentsLoaded, classesLoaded, tutorsLoaded, scheduleLoaded, curriculumLoaded, observationsLoaded];
   if (state.databaseStatus.students && state.databaseStatus.observations) {
@@ -13275,7 +13549,7 @@ async function loadAllFromSupabase() {
   }
   renderView();
   const failedTables = results
-    .map((loaded, index) => loaded ? null : (isParent
+    .map((loaded, index) => loaded ? null : ((isParent || isSchool)
       ? ['students', 'classes', 'schedule_assignments', 'curriculum_units', 'observations'][index]
       : ['students', 'classes', 'tutors', 'schedule_assignments', 'curriculum_units', 'observations'][index]))
     .filter(Boolean);
@@ -13434,6 +13708,882 @@ async function saveObservationToSupabase(obs) {
 }
 
 // ============================================================
+// RAPOR SEKOLAH (SCHOOL REPORT & MONITORING MODULE)
+// ============================================================
+
+function srEscape(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function resolveSchoolKeyFromRecord(record) {
+  if (!record) return 'early_step';
+  if (record.school_key) return String(record.school_key).toLowerCase();
+  const name = String(record.name || record.schoolName || '').toLowerCase();
+  if (name.includes('citra alam')) return 'citra_alam';
+  if (name.includes('miftahul')) return 'miftahul_ulum';
+  if (name.includes('azhari')) return 'azhari';
+  if (name.includes('masa kecil')) return 'masa_kecil';
+  if (name.includes('early step')) return 'early_step';
+  return name.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'early_step';
+}
+
+async function loadSchoolsFromSupabase(force = false) {
+  if (!force && state.schools && state.schools.length > 0) return true;
+  try {
+    const { data, error } = await sb.from('schools')
+      .select('id, name, school_key, assessment_mode, attendance_target_pct, report_notes, headmaster_name, contact_email')
+      .order('name');
+    if (!error && Array.isArray(data)) {
+      state.schools = data.map(row => ({
+        ...row,
+        school_key: resolveSchoolKeyFromRecord(row),
+      }));
+      return true;
+    }
+    // Fallback if new columns have not been migrated yet
+    const { data: basicData, error: basicErr } = await sb.from('schools')
+      .select('id, name')
+      .order('name');
+    if (basicErr) throw basicErr;
+    state.schools = (basicData || []).map(row => {
+      const key = resolveSchoolKeyFromRecord(row);
+      return {
+        ...row,
+        school_key: key,
+        assessment_mode: key === 'citra_alam' ? 'checklist' : 'scores',
+        attendance_target_pct: 75,
+        report_notes: '',
+      };
+    });
+    return true;
+  } catch (err) {
+    console.warn('[Supabase] schools load warning:', err);
+    return false;
+  }
+}
+
+async function loadSchoolReportDataFromSupabase(force = false) {
+  if (!force && state.allStudentReports && state.allStudentReports.length > 0) return true;
+  try {
+    const { data: stuReports, error: srErr } = await sb.from('student_reports')
+      .select('student_id, term, learning_objectives, skill_ratings, development_notes, attendance_percentage, updated_at')
+      .order('updated_at', { ascending: false });
+    if (!srErr && Array.isArray(stuReports)) {
+      state.allStudentReports = stuReports;
+    }
+  } catch (err) {
+    console.warn('[Supabase] all student_reports load warning:', err);
+  }
+
+  try {
+    const { data: schReports, error: schErr } = await sb.from('school_reports')
+      .select('id, school_id, school_key, term, assessment_mode, attendance_target_pct, summary_notes, highlights, updated_at');
+    if (!schErr && Array.isArray(schReports)) {
+      const map = {};
+      schReports.forEach(r => {
+        if (r.school_key) map[`${r.school_key}::${r.term}`] = r;
+      });
+      state.schoolReports = map;
+    }
+  } catch (err) {
+    console.warn('[Supabase] school_reports load warning:', err);
+  }
+  return true;
+}
+
+function getSchoolConfig(schoolKey) {
+  const key = String(schoolKey || 'early_step').toLowerCase();
+  const preset = (typeof SCHOOL_REPORT_PRESETS !== 'undefined' && SCHOOL_REPORT_PRESETS[key]) || null;
+  const dbRow = (state.schools || []).find(s => resolveSchoolKeyFromRecord(s) === key) || null;
+  const savedReport = state.schoolReports?.[`${key}::${state.reportSelectedTerm || 'Semester Gasal 2026/2027'}`] || null;
+
+  const defaultMode = key === 'citra_alam' ? 'checklist' : (preset?.assessmentMode || 'scores');
+  const assessmentMode = savedReport?.assessment_mode || dbRow?.assessment_mode || defaultMode;
+  const attendanceTargetPct = Number(savedReport?.attendance_target_pct ?? dbRow?.attendance_target_pct ?? 75) || 75;
+
+  return {
+    schoolId: dbRow?.id || null,
+    schoolKey: key,
+    schoolName: dbRow?.name || preset?.schoolName || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+    assessmentMode: assessmentMode === 'checklist' ? 'checklist' : 'scores',
+    attendanceTargetPct,
+    notes: savedReport?.summary_notes ?? dbRow?.report_notes ?? '',
+    headmasterName: dbRow?.headmaster_name || '',
+  };
+}
+
+function getClassSchoolKey(cls) {
+  if (!cls) return 'early_step';
+  if (cls.school_id) {
+    const dbSchool = (state.schools || []).find(s => s.id === cls.school_id);
+    if (dbSchool) return resolveSchoolKeyFromRecord(dbSchool);
+  }
+  if (typeof getStudentSchoolKey === 'function') {
+    return getStudentSchoolKey({ className: cls.name || '', schoolId: cls.school_id || '' });
+  }
+  return 'early_step';
+}
+
+function isPlaygroupClass(className) {
+  const lower = String(className || '').toLowerCase();
+  return lower.includes('playgroup') || /\bpg\b/.test(lower) || lower.includes('toddler') || lower.includes('level 0') || lower.includes('preschool');
+}
+
+function matchesObservationPeriod(dateStr, period) {
+  if (!period || period === 'all') return true;
+  if (!dateStr) return false;
+  if (/^\d{4}-\d{2}$/.test(period)) {
+    return String(dateStr).slice(0, 7) === period;
+  }
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return true;
+  const month = d.getMonth() + 1;
+  if (period === 'gasal') return month >= 7 && month <= 12;
+  if (period === 'genap') return month >= 1 && month <= 6;
+  return true;
+}
+
+function computeSchoolReportSummary(params = {}) {
+  const {
+    schoolKey: rawSchoolKey,
+    classId = 'all',
+    period = 'all',
+    attention = 'all',
+    schools = state.schools || [],
+    classes = state.classes || [],
+    students = (state.allStudents && state.allStudents.length ? state.allStudents : state.students) || [],
+    observations = state.databaseObservations || [],
+    schedules = state.scheduleItems || [],
+    studentReports = state.allStudentReports || [],
+    lang = state.lang || 'id',
+  } = params;
+
+  const schoolKey = (state.currentUser?.role === 'school' && state.currentUser.schoolKey)
+    ? state.currentUser.schoolKey
+    : (rawSchoolKey || 'early_step');
+
+  const config = getSchoolConfig(schoolKey);
+  const schoolRow = schools.find(s => resolveSchoolKeyFromRecord(s) === schoolKey) || null;
+  const schoolId = config.schoolId || schoolRow?.id || null;
+
+  const schoolClasses = classes.filter(cls => {
+    if (schoolId && cls.school_id) return cls.school_id === schoolId;
+    return getClassSchoolKey(cls) === schoolKey;
+  });
+  const schoolClassIds = new Set(schoolClasses.map(c => c.id));
+
+  const studentBelongsToSchool = (stu) => {
+    const stuClassId = stu.classId || stu.class_id || null;
+    const stuClassObj = stuClassId ? classes.find(c => c.id === stuClassId) : null;
+    const stuSchoolId = stu.school_id || stu.schoolId || stu.classes?.school_id || stuClassObj?.school_id || null;
+    if (schoolId && stuSchoolId) return stuSchoolId === schoolId;
+    if (stuSchoolId) {
+      const matchedSchool = schools.find(s => s.id === stuSchoolId);
+      if (matchedSchool) return resolveSchoolKeyFromRecord(matchedSchool) === schoolKey;
+    }
+    if (stuClassId && schoolClassIds.has(stuClassId)) return true;
+    if (stuClassObj) return getClassSchoolKey(stuClassObj) === schoolKey;
+    if (typeof getStudentSchoolKey === 'function') {
+      return getStudentSchoolKey(stu) === schoolKey;
+    }
+    return false;
+  };
+
+  let scopedStudents = students.filter(studentBelongsToSchool);
+  if (classId && classId !== 'all') {
+    scopedStudents = scopedStudents.filter(stu => (stu.classId || stu.class_id) === classId);
+  }
+
+  const scopedStudentIds = new Set(scopedStudents.map(s => s.id));
+  const scopedClassIds = classId && classId !== 'all'
+    ? new Set([classId])
+    : schoolClassIds;
+
+  const scopedSchedules = schedules.filter(item => {
+    const cId = item.classId || item.class_id;
+    if (scopedClassIds.size && cId && !scopedClassIds.has(cId)) return false;
+    return matchesObservationPeriod(item.date || item.scheduled_date, period);
+  });
+
+  const scopedObs = observations.filter(obs => {
+    if (!scopedStudentIds.has(obs.student_id)) return false;
+    return matchesObservationPeriod(obs.created_at, period);
+  });
+
+  const obsByStudent = new Map();
+  scopedObs.forEach(obs => {
+    if (!obsByStudent.has(obs.student_id)) obsByStudent.set(obs.student_id, []);
+    obsByStudent.get(obs.student_id).push(obs);
+  });
+
+  const reportByStudent = new Map();
+  studentReports.forEach(rep => {
+    if (!rep?.student_id) return;
+    if (!reportByStudent.has(rep.student_id)) {
+      reportByStudent.set(rep.student_id, rep);
+    }
+  });
+
+  const localLinks = typeof getLocalObsDriveLinksMap === 'function' ? getLocalObsDriveLinksMap() : {};
+
+  const studentRows = scopedStudents.map(stu => {
+    const cls = schoolClasses.find(c => c.id === (stu.classId || stu.class_id));
+    const className = stu.className || cls?.name || '—';
+    const isPg = isPlaygroupClass(className);
+    const stuObs = obsByStudent.get(stu.id) || [];
+    const totalObs = stuObs.length;
+    const presentObs = stuObs.filter(o => {
+      const att = String(o.attendance_status || 'present').toLowerCase();
+      return att === 'present' || att === 'hadir';
+    }).length;
+    const reportRow = reportByStudent.get(stu.id) || null;
+
+    let attendancePct = 0;
+    if (totalObs > 0) {
+      attendancePct = Math.round((presentObs / totalObs) * 100);
+    } else if (reportRow?.attendance_percentage) {
+      const parsed = parseInt(String(reportRow.attendance_percentage).replace(/[^0-9]/g, ''), 10);
+      if (Number.isFinite(parsed)) attendancePct = Math.min(100, Math.max(0, parsed));
+    }
+
+    const missions = [...new Set(stuObs.map(o => o.milestone).filter(Boolean))];
+    const latestNote = stuObs.find(o => o.anecdote)?.anecdote || reportRow?.development_notes || '';
+
+    const projectLinks = [];
+    const seenUrls = new Set();
+    const pushLink = (url, label, date) => {
+      const clean = String(url || '').trim();
+      if (!clean || seenUrls.has(clean)) return;
+      seenUrls.add(clean);
+      projectLinks.push({ url: clean, label: label || (lang === 'id' ? 'Dokumentasi Karya' : 'Project Link'), date: date || '' });
+    };
+
+    if (stu.drive_archive_url || stu.driveArchiveUrl) {
+      pushLink(stu.drive_archive_url || stu.driveArchiveUrl, lang === 'id' ? 'Folder Arsip Siswa' : 'Student Archive Folder', '');
+    }
+    stuObs.forEach(o => {
+      const url = (o.id && localLinks[o.id]) || o.drive_photo_url || o.drive_view_url || o.drive_url || '';
+      if (url) pushLink(url, o.milestone || (lang === 'id' ? 'Dokumentasi Misi' : 'Mission Documentation'), o.created_at ? String(o.created_at).slice(0, 10) : '');
+    });
+
+    // Achievement summary (Checklist vs Numeric Scores)
+    let avgScore = null;
+    let predicate = null;
+    let checklistSummary = { mastered: 0, developing: 0, emerging: 0, total: 0 };
+
+    if (config.assessmentMode === 'checklist') {
+      const ratings = reportRow?.skill_ratings && typeof reportRow.skill_ratings === 'object' ? reportRow.skill_ratings : null;
+      if (ratings && Array.isArray(ratings.checklistItems) && ratings.checklistItems.length) {
+        ratings.checklistItems.forEach(item => {
+          const st = String(item.status || item.level || '').toLowerCase();
+          if (st === 'mastered' || st === 'checked' || st === 'mahir' || st === 'sangat_mahir') checklistSummary.mastered++;
+          else if (st === 'developing' || st === 'berkembang') checklistSummary.developing++;
+          else checklistSummary.emerging++;
+          checklistSummary.total++;
+        });
+      } else {
+        stuObs.forEach(o => {
+          const lv = String(o.mastery_level || 'developing').toLowerCase();
+          if (lv === 'mastered') checklistSummary.mastered++;
+          else if (lv === 'developing') checklistSummary.developing++;
+          else checklistSummary.emerging++;
+          checklistSummary.total++;
+        });
+      }
+      if (checklistSummary.total > 0) {
+        predicate = null; // Netral: tidak menampilkan label tingkatan kemampuan di School Report
+      }
+    } else {
+      const ratings = reportRow?.skill_ratings && typeof reportRow.skill_ratings === 'object' ? reportRow.skill_ratings : null;
+      const scoreSource = (ratings?.scores && typeof ratings.scores === 'object') ? ratings.scores : ratings;
+      const numericVals = scoreSource
+        ? Object.entries(scoreSource)
+            .filter(([k, v]) => k !== 'checklistItems' && k !== 'assessmentMode' && k !== '_format' && v !== null && v !== '' && Number.isFinite(Number(v)))
+            .map(([, v]) => Number(v))
+        : [];
+      if (numericVals.length) {
+        avgScore = Math.round(numericVals.reduce((a, b) => a + b, 0) / numericVals.length);
+        if (typeof getScorePredicate === 'function') {
+          const predStr = getScorePredicate(avgScore, lang);
+          predicate = typeof predStr === 'string' ? { label: predStr } : predStr;
+        }
+      } else if (totalObs > 0) {
+        const masteredCount = stuObs.filter(o => o.mastery_level === 'mastered').length;
+        const devCount = stuObs.filter(o => o.mastery_level === 'developing').length;
+        avgScore = Math.round(((masteredCount * 92) + (devCount * 84) + ((totalObs - masteredCount - devCount) * 75)) / totalObs);
+        if (typeof getScorePredicate === 'function') {
+          const predStr = getScorePredicate(avgScore, lang);
+          predicate = typeof predStr === 'string' ? { label: predStr } : predStr;
+        }
+      }
+    }
+
+    const attentionReasons = [];
+    if (totalObs === 0) attentionReasons.push(lang === 'id' ? 'Belum ada observasi' : 'No observations');
+    else if (attendancePct < config.attendanceTargetPct) attentionReasons.push(lang === 'id' ? `Kehadiran ${attendancePct}% (< ${config.attendanceTargetPct}%)` : `Attendance ${attendancePct}% (< ${config.attendanceTargetPct}%)`);
+    if (!reportRow) attentionReasons.push(lang === 'id' ? 'Rapor belum diisi' : 'Report incomplete');
+
+    const needsAttention = attentionReasons.length > 0;
+
+    return {
+      id: stu.id,
+      name: stu.name || stu.full_name || stu.nickname || 'Siswa',
+      classId: stu.classId || stu.class_id || '',
+      className,
+      isPlaygroup: isPg,
+      totalObs,
+      presentObs,
+      attendancePct,
+      missions,
+      latestNote,
+      projectLinks,
+      hasReport: Boolean(reportRow),
+      avgScore,
+      predicate,
+      checklistSummary,
+      needsAttention,
+      attentionReasons,
+    };
+  });
+
+  // KPI calculations across all scoped students (before attention filter)
+  const totalStudents = studentRows.length;
+  const sessionKeys = new Set([
+    ...scopedSchedules.map(s => `${s.date || s.scheduled_date}::${s.classId || s.class_id || ''}`),
+    ...scopedObs.map(o => `${String(o.created_at || '').slice(0, 10)}::${o.schedule_id || o.milestone || ''}`),
+  ]);
+  const completedSessions = sessionKeys.size;
+  const studentsWithObs = studentRows.filter(r => r.totalObs > 0 || r.attendancePct > 0);
+  const avgAttendance = studentsWithObs.length
+    ? Math.round(studentsWithObs.reduce((acc, r) => acc + r.attendancePct, 0) / studentsWithObs.length)
+    : 0;
+  const completeCount = studentRows.filter(r => r.totalObs > 0 && r.hasReport).length;
+  const partialCount = studentRows.filter(r => r.totalObs > 0 || r.hasReport).length;
+  const completenessPct = totalStudents
+    ? Math.round(((completeCount > 0 ? completeCount : partialCount) / totalStudents) * 100)
+    : 0;
+  const attentionCount = studentRows.filter(r => r.needsAttention).length;
+  const onTrackCount = Math.max(0, totalStudents - attentionCount);
+  const onTrackPct = totalStudents ? Math.round((onTrackCount / totalStudents) * 100) : 0;
+  const playgroupCount = studentRows.filter(r => r.isPlaygroup).length;
+
+  const totalObservationsCount = studentRows.reduce((acc, r) => acc + (r.totalObs || 0), 0);
+  const studentsWithReportCount = studentRows.filter(r => r.hasReport).length;
+  const checklistTotals = studentRows.reduce((acc, r) => {
+    acc.recorded += r.checklistSummary?.total || 0;
+    return acc;
+  }, { recorded: 0 });
+  const totalChecklistEntries = checklistTotals.recorded;
+
+  const dataDistribution = [
+    { key: 'complete', label: lang === 'id' ? 'Observasi & Jurnal Lengkap' : 'Observations & Report Complete', color: 'emerald', count: 0 },
+    { key: 'obs_only', label: lang === 'id' ? 'Observasi Tercatat' : 'Observations Recorded', color: 'sage', count: 0 },
+    { key: 'report_only', label: lang === 'id' ? 'Jurnal Tercatat' : 'Report Recorded', color: 'amber', count: 0 },
+    { key: 'empty', label: lang === 'id' ? 'Belum Ada Catatan' : 'No Records Yet', color: 'slate', count: 0 },
+  ];
+
+  studentRows.forEach(r => {
+    if (r.totalObs > 0 && r.hasReport) dataDistribution[0].count++;
+    else if (r.totalObs > 0) dataDistribution[1].count++;
+    else if (r.hasReport) dataDistribution[2].count++;
+    else dataDistribution[3].count++;
+  });
+
+  const filteredStudents = studentRows.filter(r => {
+    if (attention === 'attention') return r.needsAttention;
+    if (attention === 'on_track') return !r.needsAttention;
+    return true;
+  });
+
+  const allProjects = [];
+  filteredStudents.forEach(r => {
+    r.projectLinks.forEach(link => {
+      allProjects.push({
+        studentId: r.id,
+        studentName: r.name,
+        className: r.className,
+        ...link,
+      });
+    });
+  });
+
+  return {
+    config,
+    schoolClasses,
+    kpis: {
+      totalStudents,
+      completedSessions,
+      avgAttendance,
+      completenessPct,
+      attentionCount,
+      onTrackCount,
+      onTrackPct,
+      playgroupCount,
+      totalObservationsCount,
+      studentsWithReportCount,
+      totalChecklistEntries,
+      totalProjects: allProjects.length,
+    },
+    dataDistribution,
+    studentRows: filteredStudents,
+    allProjects,
+  };
+}
+
+function populateSchoolReportFilters(summary) {
+  const isSchoolRole = state.currentUser?.role === 'school';
+  const schoolWrap = document.getElementById('school-report-school-filter-wrap');
+  const schoolSelect = document.getElementById('school-report-school-select');
+  const backBtn = document.getElementById('school-report-back-btn');
+
+  if (backBtn) backBtn.classList.toggle('hidden', isSchoolRole);
+
+  if (schoolSelect) {
+    const knownSchools = (state.schools && state.schools.length)
+      ? state.schools.map(s => ({ key: resolveSchoolKeyFromRecord(s), name: s.name }))
+      : [
+          { key: 'early_step', name: 'Early Step' },
+          { key: 'masa_kecil', name: 'Masa Kecil' },
+          { key: 'azhari', name: 'Azhari' },
+          { key: 'citra_alam', name: 'Citra Alam' },
+          { key: 'miftahul_ulum', name: 'Miftahul Ulum' },
+        ];
+    const uniqueSchools = [];
+    const seen = new Set();
+    knownSchools.forEach(s => {
+      if (!seen.has(s.key)) {
+        seen.add(s.key);
+        uniqueSchools.push(s);
+      }
+    });
+    schoolSelect.innerHTML = uniqueSchools
+      .map(s => `<option value="${srEscape(s.key)}">${srEscape(s.name)}</option>`)
+      .join('');
+    schoolSelect.value = summary.config.schoolKey;
+    schoolSelect.disabled = isSchoolRole;
+    if (schoolWrap) {
+      schoolWrap.classList.toggle('opacity-75', isSchoolRole);
+    }
+  }
+
+  const classSelect = document.getElementById('school-report-class-select');
+  if (classSelect) {
+    const curClass = state.schoolReportFilters.classId || 'all';
+    classSelect.innerHTML = `<option value="all">${state.lang === 'id' ? 'Semua Kelas' : 'All Classes'}</option>` +
+      summary.schoolClasses.map(c => `<option value="${srEscape(c.id)}">${srEscape(c.name)}</option>`).join('');
+    classSelect.value = summary.schoolClasses.some(c => c.id === curClass) ? curClass : 'all';
+  }
+
+  const periodSelect = document.getElementById('school-report-period-select');
+  if (periodSelect) {
+    const curPeriod = state.schoolReportFilters.period || 'all';
+    const months = new Set();
+    (state.databaseObservations || []).forEach(o => {
+      if (o.created_at) months.add(String(o.created_at).slice(0, 7));
+    });
+    (state.scheduleItems || []).forEach(s => {
+      const d = s.date || s.scheduled_date;
+      if (d) months.add(String(d).slice(0, 7));
+    });
+    const sortedMonths = [...months].filter(m => /^\d{4}-\d{2}$/.test(m)).sort().reverse();
+    periodSelect.innerHTML = `
+      <option value="all">${state.lang === 'id' ? 'Semua Periode' : 'All Periods'}</option>
+      <option value="gasal">${state.lang === 'id' ? 'Semester Gasal (Jul–Des)' : 'Odd Semester (Jul–Dec)'}</option>
+      <option value="genap">${state.lang === 'id' ? 'Semester Genap (Jan–Jun)' : 'Even Semester (Jan–Jun)'}</option>
+      ${sortedMonths.map(m => `<option value="${srEscape(m)}">${srEscape(m)}</option>`).join('')}
+    `;
+    periodSelect.value = curPeriod;
+  }
+
+  const attentionSelect = document.getElementById('school-report-attention-select');
+  if (attentionSelect) {
+    attentionSelect.value = state.schoolReportFilters.attention || 'all';
+  }
+}
+
+function setSchoolReportFilter(key, value) {
+  if (key === 'school') {
+    if (state.currentUser?.role === 'school') return;
+    state.schoolReportFilters.schoolKey = value || 'early_step';
+    state.schoolReportFilters.classId = 'all';
+  } else if (key === 'classId') {
+    state.schoolReportFilters.classId = value || 'all';
+  } else if (key === 'period') {
+    state.schoolReportFilters.period = value || 'all';
+  } else if (key === 'attention') {
+    state.schoolReportFilters.attention = value || 'all';
+  }
+  renderSchoolReport();
+}
+
+function renderSchoolReport() {
+  const container = document.getElementById('school-report-document');
+  if (!container) return;
+
+  const summary = computeSchoolReportSummary({
+    schoolKey: state.schoolReportFilters.schoolKey,
+    classId: state.schoolReportFilters.classId,
+    period: state.schoolReportFilters.period,
+    attention: state.schoolReportFilters.attention,
+  });
+
+  populateSchoolReportFilters(summary);
+
+  const { config, schoolClasses, kpis, dataDistribution, studentRows, allProjects } = summary;
+  const isId = state.lang === 'id';
+  const modeLabel = config.assessmentMode === 'checklist'
+    ? (isId ? 'Mode Ceklis / Matriks' : 'Checklist / Matrix Mode')
+    : (isId ? 'Mode Nilai Angka & Predikat' : 'Numeric Score & Predicate Mode');
+  const todayLabel = new Date().toLocaleDateString(isId ? 'id-ID' : 'en-US', {
+    day: 'numeric', month: 'long', year: 'numeric',
+  });
+  const canEditNotes = state.currentUser?.role === 'admin';
+
+  // Group project links by student to avoid repetitive cards
+  const projectsByStudent = [];
+  const projectGroupMap = new Map();
+  allProjects.forEach(p => {
+    const key = p.studentId || p.studentName;
+    if (!projectGroupMap.has(key)) {
+      const grp = { studentName: p.studentName, className: p.className, links: [] };
+      projectGroupMap.set(key, grp);
+      projectsByStudent.push(grp);
+    }
+    projectGroupMap.get(key).links.push(p);
+  });
+
+  const barColors = {
+    emerald: 'bg-emerald-500',
+    sage: 'bg-sage',
+    amber: 'bg-amber-500',
+    rose: 'bg-rose-500',
+    slate: 'bg-slate-300',
+  };
+  const pillColors = {
+    emerald: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    sage: 'bg-sage/10 text-forest border-sage/30',
+    amber: 'bg-amber-50 text-amber-800 border-amber-200',
+    rose: 'bg-rose-50 text-rose-800 border-rose-200',
+    slate: 'bg-slate-100 text-slate-600 border-slate-200',
+  };
+
+  container.innerHTML = `
+    <!-- School Report Header -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-sand-200 report-break-avoid">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sage/15 text-sage-700 tracking-wide">PLEGO STEM · RAPOR SEKOLAH</span>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${config.assessmentMode === 'checklist' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${srEscape(modeLabel)}</span>
+        </div>
+        <h3 class="text-xl sm:text-2xl font-heading font-extrabold text-forest">${srEscape(config.schoolName)}</h3>
+        <p class="text-xs text-forest-light">
+          ${isId ? 'Target Kehadiran' : 'Attendance Target'}: <strong>${config.attendanceTargetPct}%</strong>
+          · ${schoolClasses.length} ${isId ? 'Kelas' : 'Classes'}
+          · ${srEscape(todayLabel)}
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        ${kpis.attentionCount > 0 ? `
+          <div class="px-4 py-2.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+            <span>⚠️</span>
+            <span>${kpis.attentionCount} ${isId ? 'Perlu Perhatian' : 'Need Attention'}</span>
+          </div>
+        ` : `
+          <div class="px-4 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
+            <span>✅</span>
+            <span>${isId ? 'Semua Siswa On Track' : 'All Students On Track'}</span>
+          </div>
+        `}
+      </div>
+    </div>
+
+    <!-- Expanded Parameter & KPI Summary Cards (6 Cards) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4 report-break-avoid">
+      <!-- 1. Total Siswa -->
+      <div class="sr-kpi-card bg-cream/70 rounded-2xl p-4 border border-sand-200 flex flex-col justify-between gap-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-forest-light uppercase tracking-wider">${isId ? 'Total Siswa' : 'Total Students'}</span>
+          <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-white border border-sand-200 text-forest">${schoolClasses.length} ${isId ? 'Kelas' : 'Classes'}</span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span class="text-2xl font-extrabold text-forest">${kpis.totalStudents}</span>
+          <span class="text-xs text-forest-light">${kpis.playgroupCount > 0 ? `(${kpis.playgroupCount} Playgroup)` : (isId ? 'Siswa aktif' : 'Active')}</span>
+        </div>
+      </div>
+
+      <!-- 2. Sesi Terlaksana -->
+      <div class="sr-kpi-card bg-cream/70 rounded-2xl p-4 border border-sand-200 flex flex-col justify-between gap-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-forest-light uppercase tracking-wider">${isId ? 'Sesi Terlaksana' : 'Completed Sessions'}</span>
+          <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-white border border-sand-200 text-forest">${kpis.totalProjects} ${isId ? 'Dokumentasi' : 'Links'}</span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span class="text-2xl font-extrabold text-forest">${kpis.completedSessions}</span>
+          <span class="text-xs text-forest-light">${isId ? 'Pertemuan tercatat' : 'Recorded sessions'}</span>
+        </div>
+      </div>
+
+      <!-- 3. Rata-rata Kehadiran -->
+      <div class="sr-kpi-card bg-cream/70 rounded-2xl p-4 border border-sand-200 flex flex-col justify-between gap-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-forest-light uppercase tracking-wider">${isId ? 'Rata-rata Kehadiran' : 'Avg Attendance'}</span>
+          <span class="text-[11px] font-bold text-forest-light">${isId ? 'Target' : 'Target'} ${config.attendanceTargetPct}%</span>
+        </div>
+        <div class="flex items-baseline justify-between">
+          <span class="text-2xl font-extrabold ${kpis.avgAttendance >= config.attendanceTargetPct ? 'text-emerald-700' : 'text-amber-700'}">${kpis.avgAttendance}%</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-sand-200 overflow-hidden">
+          <div class="h-full rounded-full ${kpis.avgAttendance >= config.attendanceTargetPct ? 'bg-emerald-500' : 'bg-amber-500'}" style="width: ${Math.min(100, kpis.avgAttendance)}%"></div>
+        </div>
+      </div>
+
+      <!-- 4. Kelengkapan Observasi & Rapor -->
+      <div class="sr-kpi-card bg-cream/70 rounded-2xl p-4 border border-sand-200 flex flex-col justify-between gap-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-forest-light uppercase tracking-wider">${isId ? 'Kelengkapan Data' : 'Data Completeness'}</span>
+          <span class="text-[11px] font-semibold text-forest-light">${isId ? 'Observasi & Jurnal' : 'Obs & Reports'}</span>
+        </div>
+        <div class="flex items-baseline justify-between">
+          <span class="text-2xl font-extrabold text-forest">${kpis.completenessPct}%</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-sand-200 overflow-hidden">
+          <div class="h-full rounded-full bg-sage" style="width: ${Math.min(100, kpis.completenessPct)}%"></div>
+        </div>
+      </div>
+
+      <!-- 5. Status Monitoring (On Track vs Perlu Perhatian) -->
+      <div class="sr-kpi-card bg-cream/70 rounded-2xl p-4 border border-sand-200 flex flex-col justify-between gap-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-forest-light uppercase tracking-wider">${isId ? 'Status Monitoring' : 'Monitoring Status'}</span>
+          <span class="text-[11px] font-bold text-emerald-700">${kpis.onTrackPct}% On Track</span>
+        </div>
+        <div class="flex items-center gap-3 text-xs font-bold">
+          <span class="text-emerald-700">✓ ${kpis.onTrackCount} ${isId ? 'Sesuai' : 'On Track'}</span>
+          <span class="text-rose-700">• ${kpis.attentionCount} ${isId ? 'Perhatian' : 'Attention'}</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-rose-200 overflow-hidden flex">
+          <div class="h-full bg-emerald-500" style="width: ${kpis.onTrackPct}%"></div>
+        </div>
+      </div>
+
+      <!-- 6. Ringkasan Catatan Aktivitas & Jurnal (Netral) -->
+      <div class="sr-kpi-card bg-cream/70 rounded-2xl p-4 border border-sand-200 flex flex-col justify-between gap-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-forest-light uppercase tracking-wider">${config.assessmentMode === 'checklist' ? (isId ? 'Catatan Ceklis' : 'Checklist Records') : (isId ? 'Jurnal & Observasi' : 'Reports & Obs')}</span>
+          <span class="text-[11px] font-semibold text-forest-light">${config.assessmentMode === 'checklist' ? 'Checklist' : (isId ? 'Rekap Data' : 'Records')}</span>
+        </div>
+        ${config.assessmentMode === 'checklist' ? `
+          <div class="flex items-baseline gap-2">
+            <span class="text-2xl font-extrabold text-forest">${kpis.totalChecklistEntries}</span>
+            <span class="text-xs text-forest-light">${isId ? 'item tercatat' : 'items recorded'}</span>
+          </div>
+          <div class="text-[11px] text-forest-light">${kpis.studentsWithReportCount}/${kpis.totalStudents} ${isId ? 'jurnal siswa terisi' : 'student reports filled'}</div>
+        ` : `
+          <div class="flex items-baseline gap-2">
+            <span class="text-2xl font-extrabold text-forest">${kpis.studentsWithReportCount}/${kpis.totalStudents}</span>
+            <span class="text-xs text-forest-light">${isId ? 'jurnal terisi' : 'reports filled'}</span>
+          </div>
+          <div class="text-[11px] text-forest-light">${kpis.totalObservationsCount} ${isId ? 'total observasi sesi' : 'total session observations'}</div>
+        `}
+      </div>
+    </div>
+
+    <!-- Parameter Distribution Bar (Netral & Objektif) -->
+    <div class="rounded-2xl border border-sand-200 bg-white p-4 space-y-3 report-break-avoid">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h4 class="text-xs font-extrabold text-forest uppercase tracking-wider">${isId ? 'Distribusi Kelengkapan Data & Partisipasi Siswa' : 'Data Completeness & Participation Distribution'}</h4>
+        <span class="text-[11px] text-forest-light font-semibold">${kpis.totalStudents} ${isId ? 'siswa terdata' : 'students tracked'}</span>
+      </div>
+      ${kpis.totalStudents > 0 ? `
+        <div class="w-full h-3 rounded-full bg-sand-100 overflow-hidden flex">
+          ${dataDistribution.filter(d => d.count > 0).map(d => `
+            <div class="h-full ${barColors[d.color] || 'bg-sage'}" style="width: ${Math.round((d.count / kpis.totalStudents) * 100)}%" title="${srEscape(d.label)}: ${d.count}"></div>
+          `).join('')}
+        </div>
+        <div class="flex flex-wrap gap-2">
+          ${dataDistribution.map(d => `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold ${pillColors[d.color] || pillColors.slate}">
+              <span>${srEscape(d.label)}:</span>
+              <span>${d.count}</span>
+            </span>
+          `).join('')}
+        </div>
+      ` : `
+        <p class="text-xs text-forest-light">${isId ? 'Belum ada siswa untuk dihitung distribusinya.' : 'No students to calculate distribution.'}</p>
+      `}
+    </div>
+
+    <!-- Section 1: Ringkasan Siswa Terpadu (Partisipasi, Catatan & Status) -->
+    <div class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h4 class="text-sm font-extrabold text-forest">${isId ? '1. Ringkasan Siswa (Partisipasi, Aktivitas & Status)' : '1. Student Summary (Participation, Activity & Status)'}</h4>
+        <span class="text-[11px] font-semibold text-forest-light">${studentRows.length} ${isId ? 'siswa' : 'students'}</span>
+      </div>
+      ${studentRows.length === 0 ? `
+        <div class="rounded-2xl border border-dashed border-sand-300 bg-sand-50/60 p-6 text-center text-xs text-forest-light">
+          ${isId ? 'Belum ada data siswa yang cocok dengan filter saat ini.' : 'No student records match the current filters.'}
+        </div>
+      ` : `
+        <div class="overflow-x-auto rounded-2xl border border-sand-200">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-sand-100 text-forest font-bold">
+              <tr>
+                <th class="px-4 py-3">${isId ? 'Siswa & Kelas' : 'Student & Class'}</th>
+                <th class="px-4 py-3 text-center">${isId ? 'Kehadiran' : 'Attendance'}</th>
+                <th class="px-4 py-3 text-center">${isId ? 'Misi' : 'Missions'}</th>
+                <th class="px-4 py-3">${config.assessmentMode === 'checklist' ? (isId ? 'Catatan Ceklis' : 'Checklist Records') : (isId ? 'Observasi & Jurnal' : 'Obs & Report')}</th>
+                <th class="px-4 py-3">${isId ? 'Status' : 'Status'}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-sand-200 bg-white">
+              ${studentRows.map(r => `
+                <tr class="${r.needsAttention ? 'bg-rose-50/30' : ''} hover:bg-sand-50/60 transition">
+                  <td class="px-4 py-3">
+                    <div class="font-bold text-forest flex items-center gap-1.5 flex-wrap">
+                      <span>${srEscape(r.name)}</span>
+                      ${r.isPlaygroup ? `<span class="px-1.5 py-0.5 rounded bg-sunshine-light text-sunshine-dark text-[10px] font-bold">Playgroup</span>` : ''}
+                    </div>
+                    <div class="text-[11px] text-forest-light mt-0.5">${srEscape(r.className)}</div>
+                  </td>
+                  <td class="px-4 py-3 text-center">
+                    <div class="font-bold ${r.attendancePct >= config.attendanceTargetPct ? 'text-emerald-700' : 'text-rose-700'}">
+                      ${r.totalObs > 0 ? `${r.attendancePct}%` : (r.attendancePct > 0 ? `${r.attendancePct}%` : '—')}
+                    </div>
+                    ${r.totalObs > 0 ? `<div class="text-[10px] text-forest-light">${r.presentObs}/${r.totalObs} sesi</div>` : ''}
+                  </td>
+                  <td class="px-4 py-3 text-center">
+                    <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-sand-100 text-forest font-bold text-[11px]">
+                      ${r.missions.length} ${isId ? 'misi' : 'missions'}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3">
+                    ${config.assessmentMode === 'checklist'
+                      ? (r.checklistSummary.total > 0
+                          ? `<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-sand-100 text-forest text-[11px] font-bold">${r.checklistSummary.total} ${isId ? 'item tercatat' : 'recorded'}</span>`
+                          : `<span class="text-forest-light font-semibold">—</span>`)
+                      : ((r.totalObs > 0 || r.hasReport)
+                          ? `<div class="flex items-center gap-1.5 flex-wrap">
+                               <span class="px-2 py-0.5 rounded-full bg-sand-100 text-forest text-[11px] font-bold">${r.totalObs} ${isId ? 'obs' : 'obs'}</span>
+                               <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${r.hasReport ? 'bg-sage/15 text-forest' : 'bg-slate-100 text-slate-500'}">${r.hasReport ? (isId ? 'Jurnal ✓' : 'Report ✓') : (isId ? 'Jurnal —' : 'Report —')}</span>
+                             </div>`
+                          : `<span class="text-forest-light font-semibold">—</span>`)}
+                  </td>
+                  <td class="px-4 py-3">
+                    ${r.needsAttention
+                      ? `<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-[11px] font-bold">${srEscape(r.attentionReasons[0])}</span>`
+                      : `<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">${isId ? 'On Track' : 'On Track'}</span>`}
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `}
+    </div>
+
+    <!-- Section 2: Rekap Karya / Dokumentasi Siswa (Dikelompokkan per Siswa) -->
+    <div class="space-y-3 report-break-avoid">
+      <div class="flex items-center justify-between">
+        <h4 class="text-sm font-extrabold text-forest">${isId ? '2. Tautan Karya & Dokumentasi Drive' : '2. Student Projects & Drive Documentation'}</h4>
+        <span class="text-[11px] font-semibold text-forest-light">${allProjects.length} ${isId ? 'tautan' : 'links'}</span>
+      </div>
+      ${projectsByStudent.length === 0 ? `
+        <div class="rounded-2xl border border-dashed border-sand-300 bg-sand-50/60 p-5 text-center text-xs text-forest-light">
+          ${isId ? 'Belum ada tautan karya atau dokumentasi Google Drive pada filter ini.' : 'No project or Google Drive links for this filter.'}
+        </div>
+      ` : `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          ${projectsByStudent.map(grp => `
+            <div class="rounded-2xl border border-sand-200 bg-cream/50 p-3.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-bold text-forest truncate">${srEscape(grp.studentName)}</p>
+                <span class="text-[11px] text-forest-light font-semibold shrink-0">${srEscape(grp.className)}</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${grp.links.map(p => `
+                  <a href="${srEscape(p.url)}" target="_blank" rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white hover:bg-sand-100 border border-sand-200 text-[11px] font-bold text-sage-700 transition">
+                    <span class="truncate max-w-[160px]">${srEscape(p.label)}</span>
+                    <span>↗</span>
+                  </a>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `}
+    </div>
+
+    <!-- Section 3: Catatan Evaluasi Sekolah -->
+    <div class="rounded-2xl border border-sand-200 bg-cream/50 p-4 space-y-2 report-break-avoid">
+      <div class="flex items-center justify-between">
+        <h4 class="text-xs font-extrabold text-forest uppercase tracking-wider">${isId ? 'Catatan Rapor Sekolah' : 'School Report Notes'}</h4>
+        ${canEditNotes ? `<button type="button" onclick="saveSchoolReportNotes('${srEscape(config.schoolKey)}')" class="print:hidden px-3 py-1 rounded-xl bg-sage text-white text-[11px] font-bold hover:bg-sage/90 transition">${isId ? 'Simpan Catatan' : 'Save Notes'}</button>` : ''}
+      </div>
+      ${canEditNotes
+        ? `<textarea id="school-report-notes-input" rows="2" class="w-full rounded-xl border border-sand-200 bg-white p-2.5 text-xs text-forest focus:ring-2 focus:ring-sage focus:outline-none" placeholder="${isId ? 'Tambahkan ringkasan evaluasi sekolah...' : 'Add school evaluation summary...'}">${srEscape(config.notes)}</textarea>`
+        : `<p class="text-xs text-forest-light">${config.notes ? srEscape(config.notes) : (isId ? 'Belum ada catatan tambahan untuk periode ini.' : 'No additional notes for this period.')}</p>`}
+    </div>
+  `;
+}
+
+async function saveSchoolReportNotes(schoolKey) {
+  const input = document.getElementById('school-report-notes-input');
+  if (!input) return;
+  const notes = input.value.trim();
+  const config = getSchoolConfig(schoolKey);
+  const term = state.reportSelectedTerm || 'Semester Gasal 2026/2027';
+  const cacheKey = `${config.schoolKey}::${term}`;
+  state.schoolReports[cacheKey] = {
+    ...(state.schoolReports[cacheKey] || {}),
+    school_id: config.schoolId,
+    school_key: config.schoolKey,
+    term,
+    assessment_mode: config.assessmentMode,
+    attendance_target_pct: config.attendanceTargetPct,
+    summary_notes: notes,
+  };
+  try {
+    const { error } = await sb.from('school_reports').upsert({
+      school_id: config.schoolId,
+      school_key: config.schoolKey,
+      term,
+      assessment_mode: config.assessmentMode,
+      attendance_target_pct: config.attendanceTargetPct,
+      summary_notes: notes,
+      updated_by: state.currentUser?.id || null,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'school_key,term' });
+    if (error) throw error;
+    showToast(state.lang === 'id' ? 'Catatan Rapor Sekolah tersimpan.' : 'School report notes saved.', '✅');
+  } catch (err) {
+    console.warn('[Supabase] saveSchoolReportNotes warning:', err);
+    showToast(state.lang === 'id' ? 'Catatan disimpan di sesi lokal (migrasi DB belum dijalankan).' : 'Notes saved locally.', 'ℹ️');
+  }
+}
+
+function printSchoolReport() {
+  document.body.classList.remove('printing-student-report', 'printing-parent-portfolio', 'printing-planner');
+  document.body.classList.add('printing-school-report');
+  const cleanup = () => document.body.classList.remove('printing-school-report');
+  window.addEventListener('afterprint', cleanup, { once: true });
+  setTimeout(() => window.print(), 60);
+}
+
+window.loadSchoolsFromSupabase = loadSchoolsFromSupabase;
+window.loadSchoolReportDataFromSupabase = loadSchoolReportDataFromSupabase;
+window.computeSchoolReportSummary = computeSchoolReportSummary;
+window.setSchoolReportFilter = setSchoolReportFilter;
+window.renderSchoolReport = renderSchoolReport;
+window.saveSchoolReportNotes = saveSchoolReportNotes;
+window.printSchoolReport = printSchoolReport;
+
+// ============================================================
 // STARTUP LIFECYCLE: Enforce starting at the Login Screen
 document.addEventListener('DOMContentLoaded', () => {
   initGlobalModalInteractions();
@@ -13442,6 +14592,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Default to Parent login tab on startup so parents can immediately enter their phone number & PIN
   switchLoginTab('parent');
+  document.getElementById('tab-login-parent')?.addEventListener('click', () => switchLoginTab('parent'));
+  document.getElementById('tab-login-staff')?.addEventListener('click', () => switchLoginTab('staff'));
   updateCurriculumFormLanguage();
   if (typeof updatePhotoToggleUI === 'function') updatePhotoToggleUI();
   document.getElementById('auth-screen').classList.remove('hidden');
@@ -13479,6 +14631,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Observation photo drag and drop initializer
   initObsPhotoDropzone();
   updatePhotoToggleUI();
+  restoreSchoolSession();
 });
 
 // Immediate initialization if already loaded

@@ -792,13 +792,30 @@ body {
       position: relative;
     }
 
+    .auth-card .password-field input {
+      padding-right: 3.15rem !important;
+    }
+
+    .auth-card input[type="password"]::-ms-reveal,
+    .auth-card input[type="password"]::-ms-clear,
+    .auth-card input[type="password"]::-webkit-credentials-auto-fill-button {
+      display: none !important;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
     .password-toggle {
       position: absolute;
       top: 50%;
-      right: 0.85rem;
+      right: 0.75rem;
+      z-index: 2;
       display: grid;
       width: 2rem;
       height: 2rem;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
       place-items: center;
       border-radius: 0.65rem;
       color: #64748b;
@@ -3847,6 +3864,56 @@ body {
       body.printing-student-report .report-break-avoid {
         break-inside: avoid;
         page-break-inside: avoid;
+      }
+
+      /* SCHOOL REPORT / RAPOR SEKOLAH PRINT OPTIMIZATION */
+      body.printing-school-report {
+        display: block !important;
+        min-height: 0 !important;
+        background: #fff !important;
+        color: #1a2f23 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      body.printing-school-report > :not(#app-wrapper),
+      body.printing-school-report #app-wrapper > header,
+      body.printing-school-report #app-wrapper main > section:not(#view-schoolReport),
+      body.printing-school-report .print-hidden,
+      body.printing-school-report .print\:hidden {
+        display: none !important;
+      }
+
+      body.printing-school-report #app-wrapper,
+      body.printing-school-report #app-wrapper main,
+      body.printing-school-report #view-schoolReport {
+        display: block !important;
+        width: 100% !important;
+        max-width: none !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        background: #fff !important;
+      }
+
+      body.printing-school-report #school-report-document {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+      }
+
+      body.printing-school-report .report-break-avoid,
+      body.printing-school-report .sr-kpi-card,
+      body.printing-school-report tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      body.printing-school-report thead {
+        display: table-header-group;
       }
     }
 
