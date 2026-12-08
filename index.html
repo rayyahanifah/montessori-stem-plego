@@ -1206,7 +1206,7 @@
           </div>
           <div class="flex items-center gap-2">
             <!-- Subtab Switcher inside View -->
-            <div class="flex rounded-2xl bg-sand-200/80 p-1 border border-sand-300/60 shadow-inner">
+            <div class="flex flex-wrap rounded-2xl bg-sand-200/80 p-1 border border-sand-300/60 shadow-inner">
               <button type="button" id="subtab-manage-admins" onclick="switchAdminTab('admins')"
                 class="px-4 py-2 rounded-xl text-xs font-bold transition bg-white text-forest shadow-soft flex items-center gap-1.5">
                 <span>🛡️</span> <span>Data Admin</span>
@@ -1218,6 +1218,10 @@
               <button type="button" id="subtab-manage-parents" onclick="switchAdminTab('parents')"
                 class="px-4 py-2 rounded-xl text-xs font-bold transition text-forest-light hover:text-forest flex items-center gap-1.5">
                 <span>👨‍👩‍👧</span> <span>Data Orang Tua</span>
+              </button>
+              <button type="button" id="subtab-manage-schools" onclick="switchAdminTab('schools')"
+                class="px-4 py-2 rounded-xl text-xs font-bold transition text-forest-light hover:text-forest flex items-center gap-1.5">
+                <span>🏫</span> <span>Akun Sekolah</span>
               </button>
             </div>
           </div>
@@ -1318,6 +1322,39 @@
             </div>
           </div>
         </div>
+
+        <!-- PANEL 4: SCHOOL ACCOUNTS MANAGEMENT PANEL -->
+        <div id="panel-manage-schools" class="space-y-6 hidden">
+          <div class="bg-cream rounded-3xl p-5 md:p-7 border border-sand-200 shadow-soft space-y-6">
+            <div
+              class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-sand-200/80 pb-5">
+              <div class="flex items-center gap-3">
+                <span class="text-2xl">🏫</span>
+                <div>
+                  <h2 class="text-lg font-heading font-bold text-forest">Daftar Akun Sekolah & Status Pembayaran</h2>
+                  <p class="text-xs text-forest-light" id="school-accounts-count-label">Memuat data akun sekolah dari database...</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-3 w-full sm:w-auto">
+                <div class="w-full sm:w-64">
+                  <input type="text" id="school-accounts-search-input" oninput="filterSchoolAccountsList(this.value)"
+                    placeholder="Cari nama sekolah atau email..."
+                    class="w-full text-xs bg-sand-50 border border-sand-200 text-forest rounded-2xl py-2.5 px-3.5 focus:outline-none focus:ring-2 focus:ring-sage transition shadow-inner">
+                </div>
+                <button type="button" onclick="openAddSchoolAccountModal()"
+                  class="px-4 py-2.5 rounded-full bg-forest hover:bg-forest-light text-white font-semibold text-xs shadow-soft garden-interactive-btn flex items-center gap-1.5 flex-shrink-0">
+                  <span class="text-sm leading-none">＋</span>
+                  <span>Tambah Akun Sekolah</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- School Accounts Grid -->
+            <div id="school-accounts-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4" aria-live="polite">
+              <!-- Rendered dynamically by renderSchoolAccounts() in app.js -->
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- FLOW 8: STUDENT REPORT / JURNAL BELAJAR PREVIEW & CETAK -->
@@ -1341,8 +1378,14 @@
               </div>
             </div>
 
-            <!-- Action Buttons: Edit Journal & Print PDF -->
-            <div class="flex items-center gap-2">
+            <!-- Action Buttons: Import, Edit Journal & Print PDF -->
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="report-import-btn" onclick="openImportReportModal()"
+                class="hidden px-4 py-2.5 rounded-2xl bg-sage hover:bg-sage-600 text-white text-xs font-bold shadow-soft transition flex items-center justify-center gap-1.5 garden-interactive-btn">
+                <span>📥</span>
+                <span id="report-import-btn-text">Import JSON</span>
+              </button>
+
               <button type="button" id="report-edit-btn" onclick="openEditReportModal()"
                 class="hidden px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-soft transition flex items-center justify-center gap-1.5 garden-interactive-btn">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2081,6 +2124,218 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD SCHOOL ACCOUNT -->
+  <div id="modal-add-school-account"
+    class="fixed inset-0 z-50 bg-forest/40 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-cream w-full max-w-md rounded-3xl border border-sand-200 shadow-float overflow-hidden fade-enter">
+      <div class="p-5 sm:p-6 border-b border-sand-200 bg-sand-50 flex items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold text-sage">🏫 <span>Akun Sekolah Mitra</span></span>
+          <h2 class="font-heading font-bold text-forest text-xl mt-1">Tambah Akun Sekolah</h2>
+          <p class="text-xs text-forest-light mt-1">Daftarkan akun sekolah ke tabel public.school_accounts.</p>
+        </div>
+        <button type="button" onclick="closeModal('modal-add-school-account')" aria-label="Tutup"
+          class="w-9 h-9 flex-shrink-0 rounded-full bg-sand-200 hover:bg-sand-300 flex items-center justify-center text-forest transition">✕</button>
+      </div>
+
+      <form id="add-school-account-form" onsubmit="saveNewSchoolAccount(event)" class="p-5 sm:p-6 space-y-4">
+        <div>
+          <label for="new-school-acc-school" class="block text-xs font-bold text-forest mb-1.5">Sekolah Mitra <span class="text-terracotta">*</span></label>
+          <select id="new-school-acc-school" required
+            class="w-full p-3 rounded-xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-sm text-forest font-semibold">
+            <option value="early_step">Early Step</option>
+            <option value="masa_kecil">Masa Kecil</option>
+            <option value="azhari">Azhari</option>
+            <option value="citra_alam">Citra Alam</option>
+            <option value="miftahul_ulum">Miftahul Ulum</option>
+          </select>
+        </div>
+        <div>
+          <label for="new-school-acc-name" class="block text-xs font-bold text-forest mb-1.5">Nama PIC / Kepala Sekolah <span class="text-terracotta">*</span></label>
+          <input type="text" id="new-school-acc-name" required maxlength="120"
+            placeholder="Contoh: Admin Sekolah Citra Alam"
+            class="w-full p-3 rounded-xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-sm text-forest">
+        </div>
+        <div>
+          <label for="new-school-acc-email" class="block text-xs font-bold text-forest mb-1.5">Email Login Sekolah <span class="text-terracotta">*</span></label>
+          <input type="email" id="new-school-acc-email" required
+            placeholder="sekolah@domain.sch.id"
+            class="w-full p-3 rounded-xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-sm text-forest">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="new-school-acc-password" class="block text-xs font-bold text-forest mb-1.5">Kata Sandi <span class="text-terracotta">*</span></label>
+            <input type="text" id="new-school-acc-password" required minlength="4" value="plego123"
+              class="w-full p-3 rounded-xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-sm text-forest">
+          </div>
+          <div>
+            <label for="new-school-acc-payment" class="block text-xs font-bold text-forest mb-1.5">Status Pembayaran</label>
+            <select id="new-school-acc-payment"
+              class="w-full p-3 rounded-xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-sm text-forest font-semibold">
+              <option value="unpaid">Belum Bayar</option>
+              <option value="pending">Menunggu Konfirmasi</option>
+              <option value="paid">Sudah Bayar (Lunas)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="new-school-acc-note" class="block text-xs font-bold text-forest mb-1.5">Catatan Pembayaran (Opsional)</label>
+          <input type="text" id="new-school-acc-note" maxlength="200"
+            placeholder="Misal: Invoice #001 / Semester Gasal"
+            class="w-full p-3 rounded-xl bg-sand-50 border border-sand-200 focus:outline-none focus:ring-2 focus:ring-sage text-sm text-forest">
+        </div>
+        <div class="pt-3 border-t border-sand-200 flex items-center justify-between gap-3">
+          <button type="button" onclick="closeModal('modal-add-school-account')"
+            class="text-xs font-bold text-forest-light hover:text-forest">Batal</button>
+          <button type="submit" id="add-school-acc-submit-btn"
+            class="px-5 py-2.5 rounded-full bg-sage hover:bg-sage-600 text-white font-bold transition shadow-soft garden-interactive-btn">
+            Simpan Akun Sekolah
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORT LEARNING JOURNAL / RAPOR (UNIFIED PROMPT + JSON) -->
+  <div id="modal-import-report"
+    class="fixed inset-0 z-50 bg-forest/40 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-cream w-full max-w-4xl max-h-[92vh] rounded-3xl border border-sand-200 shadow-float overflow-hidden flex flex-col fade-enter">
+      <!-- Modal Header -->
+      <div class="p-5 sm:p-6 border-b border-sand-200 bg-sand-50 flex items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold text-sage">📥 <span>Import Jurnal Belajar & Rapor</span></span>
+          <h2 class="font-heading font-bold text-forest text-lg sm:text-xl mt-0.5">Import Rapor (Prompt Generator + JSON)</h2>
+          <p class="text-xs text-forest-light mt-0.5">Satu alur seragam untuk rapor nilai angka maupun matriks ceklis (Per Sekolah atau Per Anak).</p>
+        </div>
+        <button type="button" onclick="closeModal('modal-import-report')" aria-label="Tutup"
+          class="w-9 h-9 flex-shrink-0 rounded-full bg-sand-200 hover:bg-sand-300 flex items-center justify-center text-forest transition">✕</button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-5 text-xs text-forest">
+        <!-- Import Target Settings -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white p-4 rounded-2xl border border-sand-200">
+          <div>
+            <label for="import-target-scope" class="block font-bold text-forest mb-1">Target Import:</label>
+            <select id="import-target-scope" onchange="toggleImportStudentPicker()"
+              class="w-full p-2.5 rounded-xl bg-sand-50 border border-sand-200 font-semibold text-forest focus:outline-none focus:ring-2 focus:ring-sage">
+              <option value="school">Per Sekolah (Bulk / Banyak Siswa)</option>
+              <option value="student">Per Anak (Pilih 1 Siswa Tertentu)</option>
+            </select>
+          </div>
+          <div id="import-student-picker-wrap" class="hidden relative space-y-1">
+            <label for="import-target-student-combo" class="block font-bold text-forest">Pilih Siswa:</label>
+            <input type="hidden" id="import-target-student" value="">
+            <div class="relative">
+              <input type="text" id="import-target-student-combo" autocomplete="off"
+                onfocus="openImportTargetStudentDropdown()"
+                oninput="filterImportTargetStudentOptions(this.value)"
+                placeholder="Ketik nama siswa atau kelas/sekolah..."
+                class="w-full p-2.5 pr-8 rounded-xl bg-sand-50 border border-sand-200 text-xs font-semibold text-forest focus:bg-white focus:outline-none focus:ring-2 focus:ring-sage">
+              <button type="button" onclick="openImportTargetStudentDropdown(true)" tabindex="-1" aria-label="Buka daftar siswa"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-forest-light hover:text-forest text-xs">▾</button>
+            </div>
+            <div id="import-target-student-dropdown"
+              class="hidden absolute left-0 right-0 z-30 mt-1 max-h-52 overflow-y-auto rounded-xl bg-white border border-sand-200 shadow-float divide-y divide-sand-100">
+            </div>
+          </div>
+          <div>
+            <label for="import-target-term" class="block font-bold text-forest mb-1">Semester / Periode:</label>
+            <select id="import-target-term"
+              class="w-full p-2.5 rounded-xl bg-sand-50 border border-sand-200 font-semibold text-forest focus:outline-none focus:ring-2 focus:ring-sage">
+              <option value="Semester Gasal 2026/2027">Semester Gasal 2026/2027</option>
+              <option value="Semester Genap 2026/2027">Semester Genap 2026/2027</option>
+              <option value="Semester Gasal 2025/2026">Semester Gasal 2025/2026</option>
+              <option value="Semester Genap 2025/2026">Semester Genap 2025/2026</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Panduan Step-by-Step -->
+        <div class="rounded-2xl border border-sage/30 bg-sage/10 p-4 space-y-2.5">
+          <div class="flex items-center gap-2">
+            <span class="text-base">🧭</span>
+            <h3 class="font-bold text-forest text-xs sm:text-sm">Tata Cara Import Rapor (Step-by-Step)</h3>
+          </div>
+          <ol class="grid grid-cols-1 sm:grid-cols-5 gap-2 text-[11px] text-forest">
+            <li class="bg-white/90 rounded-xl p-2.5 border border-sand-200">
+              <span class="inline-block font-extrabold text-sage-700 mb-0.5">1. Pilih Target</span>
+              <p class="text-forest-light leading-snug">Pilih target <strong>Per Sekolah</strong> atau <strong>Per Anak</strong> &amp; periode/semester di atas.</p>
+            </li>
+            <li class="bg-white/90 rounded-xl p-2.5 border border-sand-200">
+              <span class="inline-block font-extrabold text-sage-700 mb-0.5">2. Salin Prompt</span>
+              <p class="text-forest-light leading-snug">Klik tombol <strong>Salin Prompt</strong> pada kotak Prompt Generator di bawah.</p>
+            </li>
+            <li class="bg-white/90 rounded-xl p-2.5 border border-sand-200">
+              <span class="inline-block font-extrabold text-sage-700 mb-0.5">3. Kirim ke Gemini</span>
+              <p class="text-forest-light leading-snug">Tempel prompt + file rapor (disarankan <strong>gambar PNG</strong> tabel/matriks) ke Gemini agar akurat.</p>
+            </li>
+            <li class="bg-white/90 rounded-xl p-2.5 border border-sand-200">
+              <span class="inline-block font-extrabold text-sage-700 mb-0.5">4. Tempel JSON</span>
+              <p class="text-forest-light leading-snug">Salin output JSON dari Gemini lalu tempel ke kolom input JSON di bawah.</p>
+            </li>
+            <li class="bg-white/90 rounded-xl p-2.5 border border-sand-200">
+              <span class="inline-block font-extrabold text-sage-700 mb-0.5">5. Preview &amp; Simpan</span>
+              <p class="text-forest-light leading-snug">Klik <strong>Parse &amp; Preview</strong>, cek/edit data, lalu klik <strong>Simpan</strong>.</p>
+            </li>
+          </ol>
+        </div>
+
+        <!-- Prompt Generator JSON -->
+        <div class="rounded-2xl border border-sand-200 bg-white p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-forest text-sm">1. Prompt Generator JSON (Siap Salin ke Gemini)</h3>
+              <p class="text-[11px] text-forest-light">Mendukung format rapor nilai angka (0–100) maupun matriks ceklis.</p>
+            </div>
+            <button type="button" onclick="copyChecklistJsonPrompt()"
+              class="px-3.5 py-2 rounded-xl bg-forest hover:bg-forest/90 text-cream text-xs font-bold shadow-2xs transition">
+              📋 Salin Prompt
+            </button>
+          </div>
+          <textarea id="import-json-prompt-box" rows="6" readonly
+            class="w-full p-3 rounded-xl bg-sand-50 border border-sand-200 text-[11px] font-mono text-forest focus:outline-none"></textarea>
+        </div>
+
+        <!-- Input JSON -->
+        <div class="rounded-2xl border border-sand-200 bg-white p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-forest text-sm">2. Tempel Output JSON dari Gemini</h3>
+              <p class="text-[11px] text-forest-light">Tempel array JSON (banyak siswa) atau objek JSON (1 siswa), atau pilih file `.json`.</p>
+            </div>
+            <input type="file" id="import-json-file-input" accept=".json,application/json"
+              onchange="handleImportJsonFileSelect(event)"
+              class="text-[11px] file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-[11px] file:font-bold file:bg-sand-200 file:text-forest hover:file:bg-sand-300 cursor-pointer">
+          </div>
+          <textarea id="import-json-textarea" rows="6" placeholder='[{"studentName": "...", "assessmentMode": "scores | checklist", "attendance": "92% (11 dari 12 Pertemuan)", "facilitators": "...", "learningObjectives": [...], "skillRatings": {...}, "developmentNotes": "..."}]'
+            class="w-full p-3 rounded-xl bg-sand-50 border border-sand-200 text-[11px] font-mono text-forest focus:outline-none focus:ring-2 focus:ring-sage"></textarea>
+          <div class="flex justify-end">
+            <button type="button" onclick="parseAndPreviewImportJson()"
+              class="px-4 py-2 rounded-xl bg-sage hover:bg-sage-600 text-white text-xs font-bold shadow-soft transition">
+              🔍 Parse &amp; Preview JSON
+            </button>
+          </div>
+        </div>
+
+        <!-- PREVIEW SECTION (SHARED FOR PDF & JSON) -->
+        <div id="import-preview-section" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-sand-200">
+            <div>
+              <h3 class="font-bold text-forest text-sm">Preview Data Hasil Ekstraksi</h3>
+              <p id="import-preview-summary" class="text-[11px] text-forest-light"></p>
+            </div>
+            <button type="button" id="import-save-all-btn" onclick="commitImportedReports()"
+              class="px-5 py-2.5 rounded-2xl bg-forest hover:bg-forest/90 text-cream text-xs font-bold shadow-soft transition">
+              💾 Simpan ke Jurnal Belajar
+            </button>
+          </div>
+          <div id="import-preview-list" class="space-y-3"></div>
+        </div>
+      </div>
     </div>
   </div>
 

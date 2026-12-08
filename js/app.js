@@ -1136,6 +1136,13 @@ async function handleParentLoginSubmit(e) {
 }
 const SCHOOL_SESSION_STORAGE_KEY = 'plego_school_session';
 
+function normalizeSchoolPaymentStatus(status) {
+  const s = String(status || '').trim().toLowerCase();
+  if (s === 'paid' || s === 'lunas' || s === 'sudah_bayar') return 'paid';
+  if (s === 'pending' || s === 'menunggu') return 'pending';
+  return 'unpaid';
+}
+
 function buildSchoolUserFromAccount(schoolAcc, authUserId = null) {
   if (!schoolAcc) return null;
   const schObj = Array.isArray(schoolAcc.schools) ? schoolAcc.schools[0] : schoolAcc.schools;
@@ -1152,8 +1159,29 @@ function buildSchoolUserFromAccount(schoolAcc, authUserId = null) {
     schoolId: schoolAcc.school_id || schObj?.id || null,
     schoolKey: resolvedKey,
     schoolName: schObj?.name || SCHOOL_REPORT_PRESETS?.[resolvedKey]?.schoolName || 'Sekolah Mitra',
+    paymentStatus: normalizeSchoolPaymentStatus(schoolAcc.payment_status),
+    paymentUpdatedAt: schoolAcc.payment_updated_at || null,
+    paymentNote: schoolAcc.payment_note || '',
     classInfo: schObj?.name || (state.lang === 'id' ? 'Akun Sekolah' : 'School Account'),
   };
+}
+
+async function fetchSchoolAccountByEmail(cleanEmail) {
+  if (typeof sb === 'undefined' || !sb) return { data: null, error: null };
+  const fullSelect = 'id, auth_id, full_name, email, password, school_id, school_key, payment_status, payment_updated_at, payment_note, is_active, schools(id, name, school_key, assessment_mode, attendance_target_pct)';
+  let res = await sb.from('school_accounts')
+    .select(fullSelect)
+    .ilike('email', cleanEmail)
+    .eq('is_active', true)
+    .maybeSingle();
+  if (res.error && (res.error.code === '42703' || /payment_status|payment_updated_at|payment_note/i.test(String(res.error.message || '')))) {
+    res = await sb.from('school_accounts')
+      .select('id, auth_id, full_name, email, password, school_id, school_key, is_active, schools(id, name, school_key, assessment_mode, attendance_target_pct)')
+      .ilike('email', cleanEmail)
+      .eq('is_active', true)
+      .maybeSingle();
+  }
+  return res;
 }
 
 async function tryTableSchoolLogin(email, password) {
@@ -1166,11 +1194,7 @@ async function tryTableSchoolLogin(email, password) {
   ) || null;
 
   if (!schoolAcc && typeof sb !== 'undefined' && sb) {
-    const { data, error } = await sb.from('school_accounts')
-      .select('id, auth_id, full_name, email, password, school_id, school_key, is_active, schools(id, name, school_key, assessment_mode, attendance_target_pct)')
-      .ilike('email', cleanEmail)
-      .eq('is_active', true)
-      .maybeSingle();
+    const { data, error } = await fetchSchoolAccountByEmail(cleanEmail);
     if (!error && data) {
       schoolAcc = data;
     }
@@ -1194,11 +1218,7 @@ async function restoreSchoolSession() {
     if (!saved || saved.role !== 'school' || !saved.email) return false;
 
     if (typeof sb !== 'undefined' && sb) {
-      const { data, error } = await sb.from('school_accounts')
-        .select('id, auth_id, full_name, email, school_id, school_key, is_active, schools(id, name, school_key, assessment_mode, attendance_target_pct)')
-        .ilike('email', String(saved.email).trim().toLowerCase())
-        .eq('is_active', true)
-        .maybeSingle();
+      const { data, error } = await fetchSchoolAccountByEmail(String(saved.email).trim().toLowerCase());
       if (!error && data) {
         const refreshedUser = buildSchoolUserFromAccount(data);
         executeLogin(refreshedUser);
@@ -1210,6 +1230,7 @@ async function restoreSchoolSession() {
       }
     }
 
+    saved.paymentStatus = normalizeSchoolPaymentStatus(saved.paymentStatus);
     executeLogin(saved);
     return true;
   } catch (err) {
@@ -1316,11 +1337,7 @@ async function handleLoginSubmit(e) {
       return;
     }
 
-    const { data: schoolAcc, error: schoolAccError } = await sb.from('school_accounts')
-      .select('id, auth_id, full_name, email, school_id, school_key, is_active, schools(id, name, school_key, assessment_mode, attendance_target_pct)')
-      .ilike('email', userEmail)
-      .eq('is_active', true)
-      .maybeSingle();
+    const { data: schoolAcc, error: schoolAccError } = await fetchSchoolAccountByEmail(userEmail);
     if (!schoolAccError && schoolAcc) {
       executeLogin(buildSchoolUserFromAccount(schoolAcc, authData.user.id));
       return;
@@ -1398,34 +1415,34 @@ async function quickLoginDemo(role) {
 
   switchLoginTab('staff');
   if (role === 'school') {
-    let demoEmail = '';
-    let demoPassword = '';
+    let demoEmail = 'sekolah@miftahululum.sch.id';
+    let demoPassword = 'Untukmasadepan';
     try {
       const { data, error } = await sb.from('school_accounts')
         .select('email, password, school_key')
         .eq('is_active', true)
-        .limit(10);
+        .limit(20);
       if (!error && Array.isArray(data) && data.length > 0) {
-        const preferred = data.find(r => String(r.school_key || '').toLowerCase() === 'citra_alam') || data[0];
-        demoEmail = preferred.email || '';
-        demoPassword = preferred.password || 'plego123';
+        const preferred =
+          data.find(r => String(r.email || '').toLowerCase() === 'sekolah@miftahululum.sch.id') ||
+          data.find(r => String(r.school_key || '').toLowerCase() === 'miftahul_ulum') ||
+          data[0];
+        if (preferred?.email) {
+          demoEmail = preferred.email;
+          demoPassword = preferred.password || 'Untukmasadepan';
+        }
       }
     } catch (e) {
       console.warn('[Demo] school_accounts lookup warning:', e);
     }
-    if (!demoEmail && Array.isArray(state.schoolAccounts) && state.schoolAccounts.length > 0) {
-      const localAcc = state.schoolAccounts.find(a => a.is_active !== false) || state.schoolAccounts[0];
-      demoEmail = localAcc?.email || '';
-      demoPassword = localAcc?.password || 'plego123';
-    }
-    if (!demoEmail) {
-      showToast(
-        state.lang === 'id'
-          ? 'Belum ada akun sekolah aktif di tabel public.school_accounts.'
-          : 'No active school account found in public.school_accounts.',
-        '⚠️'
-      );
-      return;
+    if ((!demoEmail || demoEmail === 'sekolah@miftahululum.sch.id') && Array.isArray(state.schoolAccounts) && state.schoolAccounts.length > 0) {
+      const localAcc =
+        state.schoolAccounts.find(a => String(a.email || '').toLowerCase() === 'sekolah@miftahululum.sch.id' && a.is_active !== false) ||
+        state.schoolAccounts.find(a => String(a.school_key || '').toLowerCase() === 'miftahul_ulum' && a.is_active !== false);
+      if (localAcc?.email) {
+        demoEmail = localAcc.email;
+        demoPassword = localAcc.password || 'Untukmasadepan';
+      }
     }
     document.getElementById('login-email').value = demoEmail;
     document.getElementById('login-password').value = demoPassword;
@@ -7241,9 +7258,11 @@ function switchAdminTab(tabName = 'admins') {
   const tabBtnAdmin = document.getElementById('subtab-manage-admins');
   const tabBtnTutor = document.getElementById('subtab-manage-tutors');
   const tabBtnParent = document.getElementById('subtab-manage-parents');
+  const tabBtnSchool = document.getElementById('subtab-manage-schools');
   const panelAdmins = document.getElementById('panel-manage-admins');
   const panelTutors = document.getElementById('panel-manage-tutors');
   const panelParents = document.getElementById('panel-manage-parents');
+  const panelSchools = document.getElementById('panel-manage-schools');
 
   const activeBtnClass = 'px-4 py-2 rounded-xl text-xs font-bold transition bg-white text-forest shadow-soft flex items-center gap-1.5';
   const inactiveBtnClass = 'px-4 py-2 rounded-xl text-xs font-bold transition text-forest-light hover:text-forest flex items-center gap-1.5';
@@ -7251,10 +7270,12 @@ function switchAdminTab(tabName = 'admins') {
   if (tabBtnAdmin) tabBtnAdmin.className = tabName === 'admins' ? activeBtnClass : inactiveBtnClass;
   if (tabBtnTutor) tabBtnTutor.className = tabName === 'tutors' ? activeBtnClass : inactiveBtnClass;
   if (tabBtnParent) tabBtnParent.className = tabName === 'parents' ? activeBtnClass : inactiveBtnClass;
+  if (tabBtnSchool) tabBtnSchool.className = tabName === 'schools' ? activeBtnClass : inactiveBtnClass;
 
   if (panelAdmins) panelAdmins.classList.toggle('hidden', tabName !== 'admins');
   if (panelTutors) panelTutors.classList.toggle('hidden', tabName !== 'tutors');
   if (panelParents) panelParents.classList.toggle('hidden', tabName !== 'parents');
+  if (panelSchools) panelSchools.classList.toggle('hidden', tabName !== 'schools');
 
   if (tabName === 'admins') {
     renderAdmins();
@@ -7262,6 +7283,11 @@ function switchAdminTab(tabName = 'admins') {
     renderTutors();
   } else if (tabName === 'parents') {
     loadParentsFromSupabase().then(() => renderParents());
+  } else if (tabName === 'schools') {
+    Promise.all([
+      typeof loadSchoolsFromSupabase === 'function' ? loadSchoolsFromSupabase() : Promise.resolve(),
+      loadSchoolAccountsFromSupabase(true),
+    ]).then(() => renderSchoolAccounts());
   }
 
   // Update top navbar active indicators
@@ -10294,6 +10320,32 @@ const SEMESTER_PRESETS = [
   { id: 'Semester Genap 2025/2026', label_id: 'Semester Genap 2025/2026', label_en: 'Even Semester 2025/2026' }
 ];
 
+const SCHOOL_LOGO_ASSETS = {
+  early_step: 'src/logo-early-step.png',
+  azhari: 'src/logo-azhari.png',
+  citra_alam: 'src/logo-citra-alam.png',
+  masa_kecil: 'src/logo-masa-kecil.png',
+  miftahul_ulum: 'src/logo-miftahul-ulum.png',
+  default: 'src/logo-plego.png',
+  fallback: 'src/logo-plego-tp.png',
+};
+
+function getSchoolLogoUrl(schoolKey) {
+  const key = String(schoolKey || '').toLowerCase();
+  return SCHOOL_LOGO_ASSETS[key] || SCHOOL_LOGO_ASSETS.default || SCHOOL_LOGO_ASSETS.fallback;
+}
+
+function buildSchoolLogoHtml(schoolKey, altText = 'Logo Sekolah', sizeClass = 'w-16 h-16') {
+  const src = getSchoolLogoUrl(schoolKey);
+  const fb = SCHOOL_LOGO_ASSETS.fallback || 'src/logo-plego-tp.png';
+  const safeAlt = String(altText || 'Logo Sekolah').replace(/"/g, '&quot;');
+  return `
+    <div class="${sizeClass} rounded-2xl border border-sand-200 bg-white flex items-center justify-center p-1.5 text-center shadow-2xs flex-shrink-0 overflow-hidden">
+      <img src="${src}" alt="${safeAlt}" onerror="this.onerror=null;this.src='${fb}'" class="w-full h-full object-contain">
+    </div>
+  `;
+}
+
 const SCHOOL_REPORT_PRESETS = {
   early_step: {
     id: 'early_step',
@@ -10308,12 +10360,7 @@ const SCHOOL_REPORT_PRESETS = {
     badgeBgClass: 'bg-[#5B82A6]',
     defaultTutors: "Karina Liandra, Ratu Rina Syafira, Rafasya Hurul 'Ain, Nadhiyaa Shafa Mufidah, Ghina Salma Susilo, S. Si.",
     headmaster: 'Beatrix Amanda, B.Ed',
-    logoHtml: `
-      <div class="w-16 h-16 rounded-full border-2 border-sky-400 bg-white flex flex-col items-center justify-center p-1 text-center shadow-2xs flex-shrink-0">
-        <span class="text-xs font-black text-sky-500 tracking-tight leading-none">early step</span>
-        <span class="text-[7px] font-semibold text-slate-500 tracking-tighter mt-0.5 leading-none">Preschool &amp; Kindergarten</span>
-      </div>
-    `
+    logoHtml: buildSchoolLogoHtml('early_step', 'Logo Early Step', 'w-16 h-16 sm:w-20 sm:h-20')
   },
   azhari: {
     id: 'azhari',
@@ -10366,12 +10413,7 @@ const SCHOOL_REPORT_PRESETS = {
     badgeBgClass: 'bg-[#5B82A6]',
     defaultTutors: 'Ai Syarifah Maulida · Athiyyah Syifa, S.Pd · Ghina Salma Susilo, S.Si',
     headmaster: 'Ir. Hendra Gunawan',
-    logoHtml: `
-      <div class="w-16 h-16 rounded-full border-2 border-[#5B82A6] bg-white flex flex-col items-center justify-center p-1 text-center shadow-2xs flex-shrink-0">
-        <span class="text-xl">🍃</span>
-        <span class="text-[7.5px] font-bold text-[#3B6B88] leading-tight">SD CITRA ALAM</span>
-      </div>
-    `
+    logoHtml: buildSchoolLogoHtml('citra_alam', 'Logo Citra Alam', 'w-16 h-16 sm:w-20 sm:h-20')
   },
   miftahul_ulum: {
     id: 'miftahul_ulum',
@@ -10386,12 +10428,7 @@ const SCHOOL_REPORT_PRESETS = {
     badgeBgClass: 'bg-[#5B82A6]',
     defaultTutors: 'Karina Liandra, Thalitha Eka Dhea Putri, Devina Maharani, Ghina Salma Susilo, S. Si.',
     headmaster: 'Drs. H. Ahmad Fauzi, M.Pd',
-    logoHtml: `
-      <div class="w-16 h-16 rounded-full border-2 border-[#5B82A6] bg-white flex flex-col items-center justify-center p-1 text-center shadow-2xs flex-shrink-0">
-        <span class="text-xl">📚</span>
-        <span class="text-[7px] font-bold text-[#3B6B88] leading-tight">MIFTAHUL ULUM</span>
-      </div>
-    `
+    logoHtml: buildSchoolLogoHtml('miftahul_ulum', 'Logo Miftahul Ulum', 'w-16 h-16 sm:w-20 sm:h-20')
   }
 };
 
@@ -11073,10 +11110,14 @@ function renderStudentReport() {
   const labelSemester = document.getElementById('label-report-semester');
   if (labelSemester) labelSemester.textContent = t('report.semester') || (lang === 'id' ? 'Semester:' : 'Semester:');
 
-  // 2. Hide Staff-Only Controls for Parent & Toggle Edit Button
+  // 2. Hide Staff-Only Controls for Parent & Toggle Edit / Import Buttons
   const staffControls = document.getElementById('report-staff-controls');
   if (staffControls) {
     staffControls.classList.toggle('hidden', isParent);
+  }
+  const importBtn = document.getElementById('report-import-btn');
+  if (importBtn) {
+    importBtn.classList.toggle('hidden', isParent);
   }
 
   const allSt = state.allStudents || [];
@@ -13944,11 +13985,20 @@ function computeSchoolReportSummary(params = {}) {
     const reportRow = reportByStudent.get(stu.id) || null;
 
     let attendancePct = 0;
-    if (totalObs > 0) {
+    let hasJournalAttendance = false;
+    let attendanceSource = 'none';
+    const rawJournalAttendance = reportRow?.attendance_percentage ?? stu.attendance_percentage ?? stu.attendance?.percent ?? null;
+    if (rawJournalAttendance !== null && rawJournalAttendance !== undefined && String(rawJournalAttendance).trim() !== '') {
+      const parsed = parseInt(String(rawJournalAttendance).replace(/[^0-9]/g, ''), 10);
+      if (Number.isFinite(parsed)) {
+        attendancePct = Math.min(100, Math.max(0, parsed));
+        hasJournalAttendance = true;
+        attendanceSource = 'journal';
+      }
+    }
+    if (!hasJournalAttendance && totalObs > 0) {
       attendancePct = Math.round((presentObs / totalObs) * 100);
-    } else if (reportRow?.attendance_percentage) {
-      const parsed = parseInt(String(reportRow.attendance_percentage).replace(/[^0-9]/g, ''), 10);
-      if (Number.isFinite(parsed)) attendancePct = Math.min(100, Math.max(0, parsed));
+      attendanceSource = 'observations';
     }
 
     const missions = [...new Set(stuObs.map(o => o.milestone).filter(Boolean))];
@@ -14024,8 +14074,8 @@ function computeSchoolReportSummary(params = {}) {
     }
 
     const attentionReasons = [];
-    if (totalObs === 0) attentionReasons.push(lang === 'id' ? 'Belum ada observasi' : 'No observations');
-    else if (attendancePct < config.attendanceTargetPct) attentionReasons.push(lang === 'id' ? `Kehadiran ${attendancePct}% (< ${config.attendanceTargetPct}%)` : `Attendance ${attendancePct}% (< ${config.attendanceTargetPct}%)`);
+    if (totalObs === 0 && !hasJournalAttendance) attentionReasons.push(lang === 'id' ? 'Belum ada observasi' : 'No observations');
+    else if (attendanceSource !== 'none' && attendancePct < config.attendanceTargetPct) attentionReasons.push(lang === 'id' ? `Kehadiran ${attendancePct}% (< ${config.attendanceTargetPct}%)` : `Attendance ${attendancePct}% (< ${config.attendanceTargetPct}%)`);
     if (!reportRow) attentionReasons.push(lang === 'id' ? 'Rapor belum diisi' : 'Report incomplete');
 
     const needsAttention = attentionReasons.length > 0;
@@ -14039,6 +14089,8 @@ function computeSchoolReportSummary(params = {}) {
       totalObs,
       presentObs,
       attendancePct,
+      hasJournalAttendance,
+      attendanceSource,
       missions,
       latestNote,
       projectLinks,
@@ -14058,7 +14110,7 @@ function computeSchoolReportSummary(params = {}) {
     ...scopedObs.map(o => `${String(o.created_at || '').slice(0, 10)}::${o.schedule_id || o.milestone || ''}`),
   ]);
   const completedSessions = sessionKeys.size;
-  const studentsWithObs = studentRows.filter(r => r.totalObs > 0 || r.attendancePct > 0);
+  const studentsWithObs = studentRows.filter(r => r.attendanceSource !== 'none' || r.totalObs > 0 || r.attendancePct > 0);
   const avgAttendance = studentsWithObs.length
     ? Math.round(studentsWithObs.reduce((acc, r) => acc + r.attendancePct, 0) / studentsWithObs.length)
     : 0;
@@ -14243,6 +14295,11 @@ function renderSchoolReport() {
     day: 'numeric', month: 'long', year: 'numeric',
   });
   const canEditNotes = state.currentUser?.role === 'admin';
+  const schoolPayStatus = normalizeSchoolPaymentStatus(state.currentUser?.paymentStatus);
+  const isPaymentLocked = state.currentUser?.role === 'school' && schoolPayStatus !== 'paid';
+  const payBadgeLabel = schoolPayStatus === 'pending'
+    ? (isId ? 'Menunggu Konfirmasi Pembayaran' : 'Payment Pending Confirmation')
+    : (isId ? 'Belum Bayar' : 'Unpaid');
 
   // Group project links by student to avoid repetitive cards
   const projectsByStudent = [];
@@ -14275,17 +14332,20 @@ function renderSchoolReport() {
   container.innerHTML = `
     <!-- School Report Header -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-sand-200 report-break-avoid">
-      <div class="space-y-1">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sage/15 text-sage-700 tracking-wide">PLEGO STEM · RAPOR SEKOLAH</span>
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${config.assessmentMode === 'checklist' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${srEscape(modeLabel)}</span>
+      <div class="flex items-center gap-3.5">
+        ${typeof buildSchoolLogoHtml === 'function' ? buildSchoolLogoHtml(config.schoolKey, config.schoolName, 'w-14 h-14 sm:w-16 sm:h-16') : ''}
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sage/15 text-sage-700 tracking-wide">PLEGO STEM · RAPOR SEKOLAH</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${config.assessmentMode === 'checklist' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${srEscape(modeLabel)}</span>
+          </div>
+          <h3 class="text-xl sm:text-2xl font-heading font-extrabold text-forest">${srEscape(config.schoolName)}</h3>
+          <p class="text-xs text-forest-light">
+            ${isId ? 'Target Kehadiran' : 'Attendance Target'}: <strong>${config.attendanceTargetPct}%</strong>
+            · ${schoolClasses.length} ${isId ? 'Kelas' : 'Classes'}
+            · ${srEscape(todayLabel)}
+          </p>
         </div>
-        <h3 class="text-xl sm:text-2xl font-heading font-extrabold text-forest">${srEscape(config.schoolName)}</h3>
-        <p class="text-xs text-forest-light">
-          ${isId ? 'Target Kehadiran' : 'Attendance Target'}: <strong>${config.attendanceTargetPct}%</strong>
-          · ${schoolClasses.length} ${isId ? 'Kelas' : 'Classes'}
-          · ${srEscape(todayLabel)}
-        </p>
       </div>
       <div class="flex items-center gap-2">
         ${kpis.attentionCount > 0 ? `
@@ -14393,6 +14453,33 @@ function renderSchoolReport() {
       </div>
     </div>
 
+    ${isPaymentLocked ? `
+      <div class="rounded-3xl border-2 border-amber-200 bg-amber-50/70 p-6 sm:p-8 text-center space-y-4 report-break-avoid">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-2xl">🔒</div>
+        <div class="space-y-1.5 max-w-xl mx-auto">
+          <span class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">${srEscape(payBadgeLabel)}</span>
+          <h4 class="text-base sm:text-lg font-heading font-extrabold text-forest">
+            ${isId ? 'Detail Rapor Sekolah Terkunci' : 'School Report Details Locked'}
+          </h4>
+          <p class="text-xs text-forest-light leading-relaxed">
+            ${isId
+              ? 'Ringkasan angka di atas menunjukkan data siswa dan observasi yang telah tercatat. Detail observasi per siswa, tautan dokumentasi karya, dan laporan lengkap akan terbuka otomatis setelah pembayaran dikonfirmasi oleh Admin Plego.'
+              : 'The summary metrics above show recorded student and observation counts. Per-student observation details, project links, and full reports will unlock automatically once payment is confirmed by Plego Admin.'}
+          </p>
+          ${state.currentUser?.paymentNote ? `
+            <p class="text-[11px] text-amber-800 font-semibold bg-white/80 border border-amber-200 rounded-xl px-3 py-2 inline-block mt-1">
+              ${isId ? 'Catatan Admin' : 'Admin Note'}: ${srEscape(state.currentUser.paymentNote)}
+            </p>
+          ` : ''}
+        </div>
+        <div class="print:hidden pt-1">
+          <button type="button" onclick="refreshSchoolPaymentStatus()"
+            class="px-4 py-2 rounded-xl bg-forest hover:bg-forest/90 text-cream text-xs font-bold shadow-soft transition">
+            ${isId ? 'Periksa Status Pembayaran' : 'Check Payment Status'}
+          </button>
+        </div>
+      </div>
+    ` : `
     <!-- Parameter Distribution Bar (Netral & Objektif) -->
     <div class="rounded-2xl border border-sand-200 bg-white p-4 space-y-3 report-break-avoid">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -14451,10 +14538,12 @@ function renderSchoolReport() {
                     <div class="text-[11px] text-forest-light mt-0.5">${srEscape(r.className)}</div>
                   </td>
                   <td class="px-4 py-3 text-center">
-                    <div class="font-bold ${r.attendancePct >= config.attendanceTargetPct ? 'text-emerald-700' : 'text-rose-700'}">
-                      ${r.totalObs > 0 ? `${r.attendancePct}%` : (r.attendancePct > 0 ? `${r.attendancePct}%` : '—')}
+                    <div class="font-bold ${r.attendanceSource !== 'none' ? (r.attendancePct >= config.attendanceTargetPct ? 'text-emerald-700' : 'text-rose-700') : 'text-forest-light'}">
+                      ${r.attendanceSource !== 'none' ? `${r.attendancePct}%` : '—'}
                     </div>
-                    ${r.totalObs > 0 ? `<div class="text-[10px] text-forest-light">${r.presentObs}/${r.totalObs} sesi</div>` : ''}
+                    ${r.hasJournalAttendance
+                      ? `<div class="text-[10px] text-forest-light">${isId ? 'Dari jurnal' : 'From journal'}</div>`
+                      : (r.totalObs > 0 ? `<div class="text-[10px] text-forest-light">${r.presentObs}/${r.totalObs} sesi</div>` : '')}
                   </td>
                   <td class="px-4 py-3 text-center">
                     <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-sand-100 text-forest font-bold text-[11px]">
@@ -14529,6 +14618,7 @@ function renderSchoolReport() {
         ? `<textarea id="school-report-notes-input" rows="2" class="w-full rounded-xl border border-sand-200 bg-white p-2.5 text-xs text-forest focus:ring-2 focus:ring-sage focus:outline-none" placeholder="${isId ? 'Tambahkan ringkasan evaluasi sekolah...' : 'Add school evaluation summary...'}">${srEscape(config.notes)}</textarea>`
         : `<p class="text-xs text-forest-light">${config.notes ? srEscape(config.notes) : (isId ? 'Belum ada catatan tambahan untuk periode ini.' : 'No additional notes for this period.')}</p>`}
     </div>
+    `}
   `;
 }
 
@@ -14584,6 +14674,908 @@ window.saveSchoolReportNotes = saveSchoolReportNotes;
 window.printSchoolReport = printSchoolReport;
 
 // ============================================================
+// ADMIN MANAGEMENT: SCHOOL ACCOUNTS & PAYMENT CONFIRMATION
+// ============================================================
+
+async function loadSchoolAccountsFromSupabase(force = false) {
+  if (!force && state.schoolAccounts && state.schoolAccounts.length > 0) return true;
+  try {
+    const fullSelect = 'id, auth_id, email, password, full_name, school_id, school_key, payment_status, payment_updated_at, payment_note, is_active, created_at, schools(id, name, school_key)';
+    let { data, error } = await sb.from('school_accounts').select(fullSelect).order('created_at', { ascending: false });
+    if (error && (error.code === '42703' || /payment_status|payment_updated_at|payment_note/i.test(String(error.message || '')))) {
+      const fb = await sb.from('school_accounts')
+        .select('id, auth_id, email, password, full_name, school_id, school_key, is_active, created_at, schools(id, name, school_key)')
+        .order('created_at', { ascending: false });
+      data = fb.data;
+      error = fb.error;
+    }
+    if (error) throw error;
+    state.schoolAccounts = (data || []).map(row => ({
+      ...row,
+      payment_status: normalizeSchoolPaymentStatus(row.payment_status),
+    }));
+    return true;
+  } catch (err) {
+    console.warn('[Supabase] loadSchoolAccountsFromSupabase warning:', err);
+    return false;
+  }
+}
+
+function filterSchoolAccountsList(query) {
+  state.schoolAccountSearchQuery = String(query || '').trim().toLowerCase();
+  renderSchoolAccounts();
+}
+
+function getPaymentStatusBadgeMeta(status, isId = true) {
+  const s = normalizeSchoolPaymentStatus(status);
+  if (s === 'paid') {
+    return {
+      status: 'paid',
+      label: isId ? 'Sudah Bayar (Lunas)' : 'Paid',
+      cls: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    };
+  }
+  if (s === 'pending') {
+    return {
+      status: 'pending',
+      label: isId ? 'Menunggu Konfirmasi' : 'Pending',
+      cls: 'bg-amber-100 text-amber-800 border-amber-200',
+    };
+  }
+  return {
+    status: 'unpaid',
+    label: isId ? 'Belum Bayar' : 'Unpaid',
+    cls: 'bg-rose-100 text-rose-800 border-rose-200',
+  };
+}
+
+function renderSchoolAccounts() {
+  const grid = document.getElementById('school-accounts-grid');
+  const countLabel = document.getElementById('school-accounts-count-label');
+  if (!grid) return;
+
+  const isId = state.lang === 'id';
+  const allAccounts = state.schoolAccounts || [];
+  const query = state.schoolAccountSearchQuery || '';
+  const filtered = allAccounts.filter(acc => {
+    if (!query) return true;
+    const schObj = Array.isArray(acc.schools) ? acc.schools[0] : acc.schools;
+    const hay = `${acc.full_name || ''} ${acc.email || ''} ${acc.school_key || ''} ${schObj?.name || ''}`.toLowerCase();
+    return hay.includes(query);
+  });
+
+  if (countLabel) {
+    const paidCount = allAccounts.filter(a => normalizeSchoolPaymentStatus(a.payment_status) === 'paid').length;
+    countLabel.textContent = isId
+      ? `Total: ${allAccounts.length} akun sekolah (${paidCount} sudah bayar, ${filtered.length} ditampilkan)`
+      : `Total: ${allAccounts.length} school accounts (${paidCount} paid, ${filtered.length} shown)`;
+  }
+
+  if (!filtered.length) {
+    grid.innerHTML = `
+      <div class="col-span-full p-8 text-center bg-sand-50 rounded-2xl border border-sand-200">
+        <span class="text-3xl block mb-2">🏫</span>
+        <p class="text-forest font-bold text-sm">${isId ? 'Belum ada akun sekolah yang sesuai' : 'No school accounts found'}</p>
+        <p class="text-forest-light text-xs mt-1">${isId ? 'Klik "Tambah Akun Sekolah" untuk mendaftarkan akun login sekolah mitra.' : 'Click "Add School Account" to register a partner school account.'}</p>
+      </div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(acc => {
+    const schObj = Array.isArray(acc.schools) ? acc.schools[0] : acc.schools;
+    const schName = schObj?.name || SCHOOL_REPORT_PRESETS?.[acc.school_key]?.schoolName || acc.school_key || 'Sekolah Mitra';
+    const meta = getPaymentStatusBadgeMeta(acc.payment_status, isId);
+    const curStatus = meta.status;
+    return `
+      <article class="p-4 rounded-2xl bg-sand-50 border border-sand-200 hover:border-sage transition shadow-xs space-y-3">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="font-heading font-bold text-forest text-sm truncate">${srEscape(acc.full_name || schName)}</h3>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${meta.cls}">${srEscape(meta.label)}</span>
+            </div>
+            <p class="text-xs font-semibold text-sage-700 mt-0.5">${srEscape(schName)}</p>
+            <p class="text-xs text-forest-light truncate">${srEscape(acc.email || '—')}</p>
+            ${acc.payment_note ? `<p class="text-[11px] text-forest-light mt-1 italic">${srEscape(acc.payment_note)}</p>` : ''}
+          </div>
+          <button type="button" onclick="deleteSchoolAccountFromSupabase('${srEscape(acc.id)}')"
+            title="${isId ? 'Hapus Akun Sekolah' : 'Delete School Account'}"
+            class="p-2 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-xl transition text-xs font-bold shrink-0">
+            🗑️
+          </button>
+        </div>
+
+        <div class="pt-2.5 border-t border-sand-200/80 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-forest-light">${isId ? 'Ubah Status Pembayaran:' : 'Payment Status:'}</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="updateSchoolAccountPaymentStatus('${srEscape(acc.id)}', 'unpaid')"
+              class="px-2.5 py-1 rounded-xl text-[11px] font-bold border transition ${curStatus === 'unpaid' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-forest border-sand-200 hover:bg-rose-50'}">
+              ${isId ? 'Belum Bayar' : 'Unpaid'}
+            </button>
+            <button type="button" onclick="updateSchoolAccountPaymentStatus('${srEscape(acc.id)}', 'pending')"
+              class="px-2.5 py-1 rounded-xl text-[11px] font-bold border transition ${curStatus === 'pending' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-forest border-sand-200 hover:bg-amber-50'}">
+              ${isId ? 'Menunggu' : 'Pending'}
+            </button>
+            <button type="button" onclick="updateSchoolAccountPaymentStatus('${srEscape(acc.id)}', 'paid')"
+              class="px-2.5 py-1 rounded-xl text-[11px] font-bold border transition ${curStatus === 'paid' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-forest border-sand-200 hover:bg-emerald-50'}">
+              ${isId ? 'Sudah Bayar' : 'Paid'}
+            </button>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+async function updateSchoolAccountPaymentStatus(accountId, newStatus) {
+  if (!isAdminUser()) {
+    showToast(state.lang === 'id' ? 'Hanya admin yang dapat mengonfirmasi pembayaran.' : 'Only admins can confirm payment.', '⚠️');
+    return false;
+  }
+  const normalized = normalizeSchoolPaymentStatus(newStatus);
+  const nowIso = new Date().toISOString();
+
+  const targetAcc = (state.schoolAccounts || []).find(a => a.id === accountId);
+  if (targetAcc) {
+    targetAcc.payment_status = normalized;
+    targetAcc.payment_updated_at = nowIso;
+  }
+  if (state.currentUser?.role === 'school' && state.currentUser.schoolAccountId === accountId) {
+    state.currentUser.paymentStatus = normalized;
+    state.currentUser.paymentUpdatedAt = nowIso;
+    try { localStorage.setItem(SCHOOL_SESSION_STORAGE_KEY, JSON.stringify(state.currentUser)); } catch (_) { }
+  }
+  renderSchoolAccounts();
+
+  try {
+    const { error } = await sb.from('school_accounts')
+      .update({ payment_status: normalized, payment_updated_at: nowIso })
+      .eq('id', accountId);
+    if (error) throw error;
+    const meta = getPaymentStatusBadgeMeta(normalized, state.lang === 'id');
+    showToast(
+      state.lang === 'id'
+        ? `Status pembayaran diperbarui: ${meta.label}`
+        : `Payment status updated: ${meta.label}`,
+      normalized === 'paid' ? '✅' : 'ℹ️'
+    );
+    return true;
+  } catch (err) {
+    console.warn('[Supabase] updateSchoolAccountPaymentStatus error:', err);
+    showToast(`${state.lang === 'id' ? 'Gagal memperbarui status pembayaran' : 'Failed to update payment status'}: ${err.message || err}`, '⚠️');
+    return false;
+  }
+}
+
+function openAddSchoolAccountModal() {
+  if (!isAdminUser()) {
+    showToast(state.lang === 'id' ? 'Hanya admin yang dapat menambah akun sekolah.' : 'Only admins can add school accounts.', '⚠️');
+    return;
+  }
+  const schoolSelect = document.getElementById('new-school-acc-school');
+  if (schoolSelect && Array.isArray(state.schools) && state.schools.length > 0) {
+    const seen = new Set();
+    const opts = [];
+    state.schools.forEach(s => {
+      const k = resolveSchoolKeyFromRecord(s);
+      if (!seen.has(k)) {
+        seen.add(k);
+        opts.push(`<option value="${srEscape(k)}">${srEscape(s.name)}</option>`);
+      }
+    });
+    if (opts.length) schoolSelect.innerHTML = opts.join('');
+  }
+  document.getElementById('new-school-acc-name').value = '';
+  document.getElementById('new-school-acc-email').value = '';
+  document.getElementById('new-school-acc-password').value = 'plego123';
+  document.getElementById('new-school-acc-payment').value = 'unpaid';
+  document.getElementById('new-school-acc-note').value = '';
+  openModal('modal-add-school-account');
+  document.getElementById('new-school-acc-name').focus();
+}
+
+async function saveNewSchoolAccount(event) {
+  if (event && event.preventDefault) event.preventDefault();
+  if (!isAdminUser()) return;
+
+  const schoolKey = document.getElementById('new-school-acc-school')?.value || 'early_step';
+  const fullName = document.getElementById('new-school-acc-name')?.value.trim() || '';
+  const email = document.getElementById('new-school-acc-email')?.value.trim().toLowerCase() || '';
+  const password = document.getElementById('new-school-acc-password')?.value.trim() || 'plego123';
+  const paymentStatus = normalizeSchoolPaymentStatus(document.getElementById('new-school-acc-payment')?.value);
+  const paymentNote = document.getElementById('new-school-acc-note')?.value.trim() || null;
+
+  if (!fullName || !email || !password) return;
+
+  const matchedSchool = (state.schools || []).find(s => resolveSchoolKeyFromRecord(s) === schoolKey) || null;
+  const payload = {
+    full_name: fullName,
+    email,
+    password,
+    school_id: matchedSchool?.id || null,
+    school_key: schoolKey,
+    payment_status: paymentStatus,
+    payment_updated_at: new Date().toISOString(),
+    payment_note: paymentNote,
+    is_active: true,
+  };
+
+  try {
+    const { data, error } = await sb.from('school_accounts').insert([payload]).select('*, schools(id, name, school_key)').single();
+    if (error) throw error;
+    state.schoolAccounts = [data, ...(state.schoolAccounts || [])];
+    closeModal('modal-add-school-account');
+    renderSchoolAccounts();
+    showToast(state.lang === 'id' ? `Akun sekolah "${fullName}" berhasil ditambahkan.` : `School account "${fullName}" added.`, '✅');
+  } catch (err) {
+    console.warn('[Supabase] saveNewSchoolAccount error:', err);
+    showToast(`${state.lang === 'id' ? 'Gagal menambah akun sekolah' : 'Failed to add school account'}: ${err.message || err}`, '⚠️');
+  }
+}
+
+async function deleteSchoolAccountFromSupabase(accountId) {
+  if (!isAdminUser() || !accountId) return;
+  try {
+    const { error } = await sb.from('school_accounts').delete().eq('id', accountId);
+    if (error) throw error;
+    state.schoolAccounts = (state.schoolAccounts || []).filter(a => a.id !== accountId);
+    renderSchoolAccounts();
+    showToast(state.lang === 'id' ? 'Akun sekolah dihapus.' : 'School account deleted.', '🗑️');
+  } catch (err) {
+    console.warn('[Supabase] deleteSchoolAccountFromSupabase error:', err);
+    showToast(`${state.lang === 'id' ? 'Gagal menghapus akun sekolah' : 'Failed to delete school account'}: ${err.message || err}`, '⚠️');
+  }
+}
+
+async function refreshSchoolPaymentStatus() {
+  if (state.currentUser?.role !== 'school' || !state.currentUser?.email) return;
+  try {
+    const { data, error } = await fetchSchoolAccountByEmail(state.currentUser.email);
+    if (!error && data) {
+      const updated = buildSchoolUserFromAccount(data);
+      state.currentUser = updated;
+      try { localStorage.setItem(SCHOOL_SESSION_STORAGE_KEY, JSON.stringify(updated)); } catch (_) { }
+      renderSchoolReport();
+      showToast(
+        updated.paymentStatus === 'paid'
+          ? (state.lang === 'id' ? 'Pembayaran telah dikonfirmasi! Rapor Sekolah terbuka.' : 'Payment confirmed! School Report unlocked.')
+          : (state.lang === 'id' ? 'Status pembayaran masih belum dikonfirmasi.' : 'Payment status is still pending confirmation.'),
+        updated.paymentStatus === 'paid' ? '✅' : 'ℹ️'
+      );
+    }
+  } catch (err) {
+    console.warn('[Supabase] refreshSchoolPaymentStatus warning:', err);
+  }
+}
+
+window.loadSchoolAccountsFromSupabase = loadSchoolAccountsFromSupabase;
+window.filterSchoolAccountsList = filterSchoolAccountsList;
+window.renderSchoolAccounts = renderSchoolAccounts;
+window.updateSchoolAccountPaymentStatus = updateSchoolAccountPaymentStatus;
+window.openAddSchoolAccountModal = openAddSchoolAccountModal;
+window.saveNewSchoolAccount = saveNewSchoolAccount;
+window.deleteSchoolAccountFromSupabase = deleteSchoolAccountFromSupabase;
+window.refreshSchoolPaymentStatus = refreshSchoolPaymentStatus;
+
+// ============================================================
+// IMPORT LEARNING JOURNAL / RAPOR (PDF MODE NILAI & JSON CHECKLIST)
+// ============================================================
+
+const CHECKLIST_JSON_PROMPT_TEMPLATE = `Ekstrak seluruh data siswa dari file/gambar rapor ini menjadi JSON array yang valid (tanpa teks tambahan di luar JSON).
+Gunakan struktur persis seperti berikut untuk setiap siswa:
+[
+  {
+    "studentName": "Nama Lengkap Siswa",
+    "school": "azhari | miftahul_ulum | early_step | masa_kecil | citra_alam",
+    "term": "Semester Gasal 2026/2027",
+    "assessmentMode": "scores | checklist",
+    "attendance": "92% (11 dari 12 Pertemuan)",
+    "facilitators": "Nama Pengampu 1, Nama Pengampu 2",
+    "learningObjectives": [
+      "Poin objektif pembelajaran 1",
+      "Poin objektif pembelajaran 2"
+    ],
+    "skillRatings": {
+      "keterlibatan_aktif": 95,
+      "kreatif": 92,
+      "digital_innovation": 90,
+      "problem_solving": 88,
+      "collaboration": 90
+    },
+    "developmentNotes": "Ringkasan saran pengampu atau catatan perkembangan siswa"
+  }
+]
+Aturan pengisian:
+- Jika rapor menggunakan NILAI ANGKA (0-100): isi "assessmentMode": "scores" dan isi 5 key pada "skillRatings" dengan angka 0-100 (kolom berurutan: Keterlibatan Aktif, Kreatif, Digital Innovation & Inquiry, Problem Solving, Collaboration).
+- Jika rapor menggunakan MATRIKS CEKLIS: isi "assessmentMode": "checklist" dan isi tiap key pada "skillRatings" dengan tepat satu nilai dari: "mandiri_berinisiatif", "mandiri", "dengan_pendampingan", "mulai_berkembang", atau "belum_teramati".
+- Jika ada beberapa siswa/halaman, kembalikan semuanya dalam satu JSON array.`;
+
+const importReportState = {
+  items: [],
+};
+
+function openImportReportModal() {
+  if (state.currentUser?.role === 'parent' || state.currentUser?.role === 'school') {
+    showToast(state.lang === 'id' ? 'Akses import dibatasi untuk Admin/Tutor.' : 'Import restricted to Admin/Tutor.', '🔒');
+    return;
+  }
+
+  importReportState.items = [];
+  const promptBox = document.getElementById('import-json-prompt-box');
+  if (promptBox) promptBox.value = CHECKLIST_JSON_PROMPT_TEMPLATE;
+
+  const termSelect = document.getElementById('import-target-term');
+  if (termSelect && state.reportSelectedTerm) {
+    termSelect.value = state.reportSelectedTerm;
+  }
+
+  const allSt = (state.allStudents && state.allStudents.length ? state.allStudents : state.students) || [];
+  const initialId = state.reportSelectedStudentId || allSt[0]?.id || '';
+  selectImportTargetStudent(initialId, false);
+
+  const jsonFile = document.getElementById('import-json-file-input');
+  if (jsonFile) jsonFile.value = '';
+  const jsonText = document.getElementById('import-json-textarea');
+  if (jsonText) jsonText.value = '';
+  const previewSec = document.getElementById('import-preview-section');
+  if (previewSec) previewSec.classList.add('hidden');
+
+  toggleImportStudentPicker();
+  openModal('modal-import-report');
+}
+
+function toggleImportStudentPicker() {
+  const scope = document.getElementById('import-target-scope')?.value || 'school';
+  const wrap = document.getElementById('import-student-picker-wrap');
+  if (wrap) wrap.classList.toggle('hidden', scope !== 'student');
+  if (importReportState.items.length > 0) {
+    renderImportPreviewList();
+  }
+}
+
+async function copyChecklistJsonPrompt() {
+  try {
+    if (navigator?.clipboard?.writeText) {
+      await navigator.clipboard.writeText(CHECKLIST_JSON_PROMPT_TEMPLATE);
+    } else {
+      const box = document.getElementById('import-json-prompt-box');
+      if (box) { box.select(); document.execCommand('copy'); }
+    }
+    showToast(state.lang === 'id' ? 'Prompt JSON berhasil disalin! Tempel ke Gemini bersama PDF.' : 'JSON prompt copied!', '📋');
+  } catch (err) {
+    showToast(state.lang === 'id' ? 'Silakan salin teks prompt secara manual.' : 'Please copy the prompt manually.', 'ℹ️');
+  }
+}
+
+function getFilteredImportStudents(query = '') {
+  const allSt = (state.allStudents && state.allStudents.length ? state.allStudents : state.students) || [];
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return allSt;
+  return allSt.filter(s => {
+    const name = String(s.name || s.full_name || s.nickname || '').toLowerCase();
+    const cls = String(s.className || s.class_name || '').toLowerCase();
+    const sch = String(s.schoolName || s.school_name || '').toLowerCase();
+    return name.includes(q) || cls.includes(q) || sch.includes(q);
+  });
+}
+
+function getImportStudentLabel(s) {
+  if (!s) return '';
+  const name = s.name || s.full_name || 'Siswa';
+  return s.className ? `${name} (${s.className})` : name;
+}
+
+function getImportStudentById(id) {
+  if (!id) return null;
+  const allSt = (state.allStudents && state.allStudents.length ? state.allStudents : state.students) || [];
+  return allSt.find(s => s.id === id) || null;
+}
+
+function openImportTargetStudentDropdown(toggle = false) {
+  const dropdown = document.getElementById('import-target-student-dropdown');
+  const combo = document.getElementById('import-target-student-combo');
+  if (!dropdown) return;
+  if (toggle && !dropdown.classList.contains('hidden')) {
+    dropdown.classList.add('hidden');
+    return;
+  }
+  const curId = document.getElementById('import-target-student')?.value || '';
+  const curStu = getImportStudentById(curId);
+  const rawVal = combo?.value || '';
+  const query = (curStu && rawVal === getImportStudentLabel(curStu)) ? '' : rawVal;
+  renderImportTargetDropdownItems(query);
+  dropdown.classList.remove('hidden');
+}
+
+function renderImportTargetDropdownItems(query = '') {
+  const dropdown = document.getElementById('import-target-student-dropdown');
+  if (!dropdown) return;
+  const curId = document.getElementById('import-target-student')?.value || '';
+  const filtered = getFilteredImportStudents(query);
+  if (!filtered.length) {
+    dropdown.innerHTML = '<div class="px-3 py-2.5 text-xs text-forest-light italic">Tidak ada siswa yang cocok.</div>';
+    return;
+  }
+  dropdown.innerHTML = filtered.slice(0, 40).map(s => {
+    const isSel = s.id === curId;
+    return `
+      <button type="button" onmousedown="event.preventDefault(); selectImportTargetStudent('${srEscape(s.id)}')"
+        class="w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-sand-100 transition ${isSel ? 'bg-sage/15 font-bold text-forest' : 'text-forest'}">
+        <span class="truncate">${srEscape(s.name || s.full_name || 'Siswa')}</span>
+        ${s.className ? `<span class="text-[10px] text-forest-light shrink-0">${srEscape(s.className)}</span>` : ''}
+      </button>
+    `;
+  }).join('');
+}
+
+function filterImportTargetStudentOptions(query = '') {
+  const dropdown = document.getElementById('import-target-student-dropdown');
+  renderImportTargetDropdownItems(query);
+  if (dropdown) dropdown.classList.remove('hidden');
+}
+
+function selectImportTargetStudent(studentId, rerenderPreview = true) {
+  const hiddenInput = document.getElementById('import-target-student');
+  const combo = document.getElementById('import-target-student-combo');
+  const dropdown = document.getElementById('import-target-student-dropdown');
+  const stu = getImportStudentById(studentId);
+  if (hiddenInput) hiddenInput.value = stu ? stu.id : '';
+  if (combo) combo.value = stu ? getImportStudentLabel(stu) : '';
+  if (dropdown) dropdown.classList.add('hidden');
+  if (rerenderPreview && importReportState.items.length > 0) {
+    renderImportPreviewList();
+  }
+}
+
+function renderImportPreviewDropdownItems(idx, query = '') {
+  const dropdown = document.getElementById(`import-preview-dropdown-${idx}`);
+  const item = importReportState.items?.[idx];
+  if (!dropdown || !item) return;
+  const filtered = getFilteredImportStudents(query);
+  const curVal = item.matchedStudentId || '';
+  if (!filtered.length) {
+    dropdown.innerHTML = '<div class="px-3 py-2.5 text-xs text-forest-light italic">Tidak ada siswa yang cocok.</div>';
+    return;
+  }
+  dropdown.innerHTML = filtered.slice(0, 40).map(s => {
+    const isSel = s.id === curVal;
+    return `
+      <button type="button" onmousedown="event.preventDefault(); selectImportPreviewStudent(${idx}, '${srEscape(s.id)}')"
+        class="w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-sand-100 transition ${isSel ? 'bg-sage/15 font-bold text-forest' : 'text-forest'}">
+        <span class="truncate">${srEscape(s.name || s.full_name || 'Siswa')}</span>
+        ${s.className ? `<span class="text-[10px] text-forest-light shrink-0">${srEscape(s.className)}</span>` : ''}
+      </button>
+    `;
+  }).join('');
+}
+
+function openImportPreviewStudentDropdown(idx, toggle = false) {
+  const dropdown = document.getElementById(`import-preview-dropdown-${idx}`);
+  const combo = document.getElementById(`import-preview-combo-${idx}`);
+  const item = importReportState.items?.[idx];
+  if (!dropdown || !item) return;
+  if (toggle && !dropdown.classList.contains('hidden')) {
+    dropdown.classList.add('hidden');
+    return;
+  }
+  const curStu = getImportStudentById(item.matchedStudentId);
+  const rawVal = combo?.value || '';
+  const query = (curStu && rawVal === getImportStudentLabel(curStu)) ? '' : rawVal;
+  renderImportPreviewDropdownItems(idx, query);
+  dropdown.classList.remove('hidden');
+}
+
+function filterImportPreviewStudent(idx, query = '') {
+  const item = importReportState.items?.[idx];
+  if (!item) return;
+  item.studentSearchQuery = query;
+  if (!String(query || '').trim()) {
+    item.matchedStudentId = '';
+  }
+  const dropdown = document.getElementById(`import-preview-dropdown-${idx}`);
+  renderImportPreviewDropdownItems(idx, query);
+  if (dropdown) dropdown.classList.remove('hidden');
+}
+
+function selectImportPreviewStudent(idx, studentId) {
+  const item = importReportState.items?.[idx];
+  if (!item) return;
+  const stu = getImportStudentById(studentId);
+  item.matchedStudentId = stu ? stu.id : '';
+  item.studentSearchQuery = stu ? getImportStudentLabel(stu) : '';
+  const dropdown = document.getElementById(`import-preview-dropdown-${idx}`);
+  if (dropdown) dropdown.classList.add('hidden');
+  renderImportPreviewList();
+}
+
+function matchStudentForImport(studentName, schoolHint = null) {
+  const allSt = (state.allStudents && state.allStudents.length ? state.allStudents : state.students) || [];
+  if (!allSt.length || !studentName) return null;
+  const cleanTarget = String(studentName).trim().toLowerCase().replace(/\s+/g, ' ');
+  const pool = schoolHint
+    ? allSt.filter(s => typeof getStudentSchoolKey === 'function' && getStudentSchoolKey(s) === schoolHint)
+    : [];
+  const searchList = pool.length ? pool : allSt;
+
+  let match = searchList.find(s => String(s.name || s.full_name || '').trim().toLowerCase() === cleanTarget);
+  if (match) return match;
+  match = searchList.find(s => {
+    const n = String(s.name || s.full_name || '').trim().toLowerCase();
+    return n.includes(cleanTarget) || cleanTarget.includes(n);
+  });
+  return match || null;
+}
+
+function normalizeChecklistLevel(val) {
+  const s = String(val || '').trim().toLowerCase().replace(/[\s\-]+/g, '_');
+  if (s.includes('berinisiatif') || s.includes('proactive') || s === 'sangat_mahir') return 'mandiri_berinisiatif';
+  if (s === 'mandiri' || s === 'independent' || s === 'mastered' || s === 'mahir') return 'mandiri';
+  if (s.includes('pendampingan') || s.includes('guidance') || s === 'developing') return 'dengan_pendampingan';
+  if (s.includes('mulai') || s.includes('emerging')) return 'mulai_berkembang';
+  if (s.includes('belum') || s.includes('not_observed')) return 'belum_teramati';
+  return 'mandiri';
+}
+
+function detectJsonAssessmentMode(row, rawSkills = {}) {
+  const explicit = String(row?.assessmentMode || row?.mode || row?.assessment_mode || '').trim().toLowerCase();
+  if (explicit === 'scores' || explicit === 'score' || explicit === 'nilai' || explicit === 'sd') return 'scores';
+  if (explicit === 'checklist' || explicit === 'ceklis' || explicit === 'tk') return 'checklist';
+  const vals = Object.values(rawSkills?.scores && typeof rawSkills.scores === 'object' ? rawSkills.scores : rawSkills);
+  const hasNumeric = vals.some(v => typeof v === 'number' || (typeof v === 'string' && /^\d{1,3}$/.test(v.trim())));
+  return hasNumeric ? 'scores' : 'checklist';
+}
+
+function parseUnifiedReportJsonPayload(rawJson) {
+  const cleaned = String(rawJson || '')
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```$/i, '')
+    .trim();
+  if (!cleaned) throw new Error('JSON kosong.');
+  const parsed = JSON.parse(cleaned);
+  const arr = Array.isArray(parsed) ? parsed : [parsed];
+
+  const skillKeys = ['keterlibatan_aktif', 'kreatif', 'digital_innovation', 'problem_solving', 'collaboration'];
+
+  return arr.map((row, idx) => {
+    const studentName = String(row.studentName || row.student_name || row.name || `Siswa ${idx + 1}`).trim();
+    const schoolHint = row.school || row.schoolKey || null;
+    const matchedStudent = matchStudentForImport(studentName, schoolHint);
+    const rawSkills = row.skillRatings || row.skill_ratings || {};
+    const mode = detectJsonAssessmentMode(row, rawSkills);
+    const objectives = Array.isArray(row.learningObjectives || row.learning_objectives)
+      ? (row.learningObjectives || row.learning_objectives).map(s => String(s).trim()).filter(Boolean)
+      : [];
+
+    let scores = null;
+    let checklistRatings = null;
+    if (mode === 'scores') {
+      const src = (rawSkills.scores && typeof rawSkills.scores === 'object') ? rawSkills.scores : rawSkills;
+      scores = {};
+      skillKeys.forEach(k => {
+        const val = src[k];
+        if (val !== null && val !== undefined && val !== '' && Number.isFinite(Number(val))) {
+          scores[k] = Math.min(100, Math.max(0, parseInt(val, 10)));
+        } else {
+          scores[k] = null;
+        }
+      });
+    } else {
+      checklistRatings = {
+        _format: 'checklist',
+        _explicitMode: 'checklist',
+      };
+      skillKeys.forEach(k => {
+        checklistRatings[k] = normalizeChecklistLevel(rawSkills[k]);
+      });
+    }
+
+    return {
+      id: `imp-json-${idx}`,
+      include: true,
+      mode,
+      sourceLabel: `JSON #${idx + 1} (${mode === 'scores' ? 'Nilai' : 'Checklist'})`,
+      studentName,
+      schoolHint: schoolHint || '',
+      term: String(row.term || '').trim(),
+      matchedStudentId: matchedStudent?.id || '',
+      studentSearchQuery: '',
+      attendance: String(row.attendance || row.attendance_percentage || '').trim(),
+      facilitators: String(row.facilitators || '').trim(),
+      scores,
+      checklistRatings,
+      learningObjectives: objectives,
+      developmentNotes: String(row.developmentNotes || row.development_notes || '').trim(),
+    };
+  });
+}
+const parseChecklistJsonPayload = parseUnifiedReportJsonPayload;
+
+function handleImportJsonFileSelect(event) {
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const box = document.getElementById('import-json-textarea');
+    if (box) box.value = String(reader.result || '');
+    parseAndPreviewImportJson();
+  };
+  reader.readAsText(file);
+}
+
+function parseAndPreviewImportJson() {
+  const raw = document.getElementById('import-json-textarea')?.value || '';
+  try {
+    importReportState.items = parseChecklistJsonPayload(raw);
+    renderImportPreviewList();
+    showToast(`${importReportState.items.length} data checklist siap di-preview.`, '✅');
+  } catch (err) {
+    showToast(`Format JSON tidak valid: ${err.message || err}`, '⚠️');
+  }
+}
+
+function renderImportPreviewList() {
+  const section = document.getElementById('import-preview-section');
+  const listEl = document.getElementById('import-preview-list');
+  const summaryEl = document.getElementById('import-preview-summary');
+  if (!section || !listEl) return;
+
+  const items = importReportState.items || [];
+  if (!items.length) {
+    section.classList.add('hidden');
+    return;
+  }
+  section.classList.remove('hidden');
+
+  const scope = document.getElementById('import-target-scope')?.value || 'school';
+  const singleStudentId = document.getElementById('import-target-student')?.value || '';
+  const allSt = (state.allStudents && state.allStudents.length ? state.allStudents : state.students) || [];
+
+  if (summaryEl) {
+    const matchedCount = items.filter(it => (scope === 'student' ? Boolean(singleStudentId) : Boolean(it.matchedStudentId))).length;
+    summaryEl.textContent = `${items.length} data ditemukan · ${matchedCount} cocok dengan siswa terdaftar`;
+  }
+
+  listEl.innerHTML = items.map((item, idx) => {
+    const effectiveStudentId = scope === 'student' ? singleStudentId : item.matchedStudentId;
+    const matchedStuObj = getImportStudentById(effectiveStudentId);
+    const comboDisplayVal = matchedStuObj ? getImportStudentLabel(matchedStuObj) : (item.studentSearchQuery || '');
+    return `
+      <div class="rounded-2xl border border-sand-200 bg-white p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-sand-100">
+          <label class="flex items-center gap-2 font-bold text-forest cursor-pointer">
+            <input type="checkbox" ${item.include ? 'checked' : ''} onchange="importReportState.items[${idx}].include = this.checked" class="rounded text-sage">
+            <span>${srEscape(item.sourceLabel)} · ${srEscape(item.studentName)}</span>
+          </label>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${effectiveStudentId ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+            ${effectiveStudentId ? 'Siswa Cocok ✓' : 'Pilih Siswa Manual'}
+          </span>
+        </div>
+
+        ${item.previewImageUrl ? `
+          <div class="rounded-xl border border-sand-200 bg-sand-50 p-2 flex items-center gap-3">
+            <img src="${srEscape(item.previewImageUrl)}" alt="${srEscape(item.studentName)}" class="w-16 h-20 object-cover rounded-lg border border-sand-200 flex-shrink-0">
+            <p class="text-[11px] text-forest-light">Preview gambar PNG terlampir. Periksa nilai, kehadiran, dan nama siswa di bawah sebelum menyimpan.</p>
+          </div>
+        ` : ''}
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="relative space-y-1">
+            <label for="import-preview-combo-${idx}" class="block text-[11px] font-bold text-forest-light">Target Siswa di Database:</label>
+            <div class="relative">
+              <input type="text" id="import-preview-combo-${idx}" autocomplete="off"
+                ${scope === 'student' ? 'disabled' : ''}
+                value="${srEscape(comboDisplayVal)}"
+                onfocus="openImportPreviewStudentDropdown(${idx})"
+                oninput="filterImportPreviewStudent(${idx}, this.value)"
+                placeholder="Ketik nama siswa atau kelas/sekolah..."
+                class="w-full p-2 pr-8 rounded-xl bg-sand-50 border ${effectiveStudentId ? 'border-emerald-300' : 'border-amber-300'} text-xs font-semibold text-forest focus:bg-white focus:outline-none focus:ring-2 focus:ring-sage">
+              ${scope !== 'student' ? `
+                <button type="button" onclick="openImportPreviewStudentDropdown(${idx}, true)" tabindex="-1" aria-label="Buka daftar siswa"
+                  class="absolute right-2.5 top-1/2 -translate-y-1/2 text-forest-light hover:text-forest text-xs">▾</button>
+              ` : ''}
+            </div>
+            <div id="import-preview-dropdown-${idx}"
+              class="hidden absolute left-0 right-0 z-30 mt-1 max-h-52 overflow-y-auto rounded-xl bg-white border border-sand-200 shadow-float divide-y divide-sand-100">
+            </div>
+          </div>
+          <div class="space-y-2">
+            <div>
+              <label class="block text-[11px] font-bold text-forest-light mb-1">Kehadiran:</label>
+              <input type="text" value="${srEscape(item.attendance)}" placeholder="Misal: 92% (11 dari 12 Pertemuan)"
+                oninput="importReportState.items[${idx}].attendance = this.value"
+                class="w-full p-2 rounded-xl bg-sand-50 border border-sand-200 text-xs font-semibold text-forest">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-forest-light mb-1">Pengampu / Facilitators:</label>
+              <input type="text" value="${srEscape(item.facilitators || '')}" placeholder="Nama pengampu (opsional)"
+                oninput="importReportState.items[${idx}].facilitators = this.value"
+                class="w-full p-2 rounded-xl bg-sand-50 border border-sand-200 text-xs font-semibold text-forest">
+            </div>
+          </div>
+        </div>
+
+        ${item.mode === 'scores' ? `
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            ${Object.entries(item.scores).map(([k, v]) => `
+              <div class="bg-sand-50 p-2 rounded-xl border ${v === null || v === undefined ? 'border-amber-300 bg-amber-50/40' : 'border-sand-200'}">
+                <label class="block text-[10px] font-bold text-forest-light truncate">${srEscape(k.replace(/_/g, ' '))}</label>
+                <input type="number" min="0" max="100" value="${v === null || v === undefined ? '' : v}" placeholder="—"
+                  oninput="importReportState.items[${idx}].scores['${k}'] = this.value === '' ? null : Math.min(100, Math.max(0, parseInt(this.value, 10)))"
+                  class="w-full mt-1 p-1 rounded-lg bg-white border border-sand-200 text-xs font-bold text-forest">
+              </div>
+            `).join('')}
+          </div>
+        ` : `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            ${['keterlibatan_aktif', 'kreatif', 'digital_innovation', 'problem_solving', 'collaboration'].map(k => `
+              <div class="bg-sand-50 p-2 rounded-xl border border-sand-200">
+                <label class="block text-[10px] font-bold text-forest-light truncate">${srEscape(k.replace(/_/g, ' '))}</label>
+                <select onchange="importReportState.items[${idx}].checklistRatings['${k}'] = this.value"
+                  class="w-full mt-1 p-1 rounded-lg bg-white border border-sand-200 text-[11px] font-bold text-forest">
+                  <option value="mandiri_berinisiatif" ${item.checklistRatings?.[k] === 'mandiri_berinisiatif' ? 'selected' : ''}>Mandiri &amp; Berinisiatif</option>
+                  <option value="mandiri" ${item.checklistRatings?.[k] === 'mandiri' ? 'selected' : ''}>Mandiri</option>
+                  <option value="dengan_pendampingan" ${item.checklistRatings?.[k] === 'dengan_pendampingan' ? 'selected' : ''}>Dengan pendampingan</option>
+                  <option value="mulai_berkembang" ${item.checklistRatings?.[k] === 'mulai_berkembang' ? 'selected' : ''}>Mulai berkembang</option>
+                  <option value="belum_teramati" ${item.checklistRatings?.[k] === 'belum_teramati' ? 'selected' : ''}>Belum teramati</option>
+                </select>
+              </div>
+            `).join('')}
+          </div>
+        `}
+
+        <div>
+          <label class="block text-[11px] font-bold text-forest-light mb-1">Objektif Pembelajaran (1 Poin per Baris):</label>
+          <textarea rows="2" placeholder="Masukkan poin objektif pembelajaran..."
+            oninput="importReportState.items[${idx}].learningObjectives = this.value.split('\\n').map(l => l.trim()).filter(Boolean)"
+            class="w-full p-2 rounded-xl bg-sand-50 border border-sand-200 text-xs text-forest">${srEscape((item.learningObjectives || []).join('\n'))}</textarea>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-forest-light mb-1">Saran / Catatan Pengampu:</label>
+          <textarea rows="2" placeholder="Belum terbaca / silakan isi saran pengampu..."
+            oninput="importReportState.items[${idx}].developmentNotes = this.value"
+            class="w-full p-2 rounded-xl bg-sand-50 border border-sand-200 text-xs text-forest">${srEscape(item.developmentNotes)}</textarea>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function commitImportedReports() {
+  const scope = document.getElementById('import-target-scope')?.value || 'school';
+  const singleStudentId = document.getElementById('import-target-student')?.value || '';
+  const term = document.getElementById('import-target-term')?.value || state.reportSelectedTerm || 'Semester Gasal 2026/2027';
+
+  const toSave = (importReportState.items || []).filter(it => it.include).map(it => ({
+    ...it,
+    targetStudentId: scope === 'student' ? singleStudentId : it.matchedStudentId,
+  })).filter(it => Boolean(it.targetStudentId));
+
+  if (!toSave.length) {
+    showToast(state.lang === 'id' ? 'Tidak ada data valid yang dipilih atau cocok dengan siswa.' : 'No valid student records selected.', '⚠️');
+    return;
+  }
+
+  let savedCount = 0;
+  let firstSavedTarget = null;
+  for (const item of toSave) {
+    const studentUuid = typeof resolveStudentUuid === 'function' ? resolveStudentUuid(item.targetStudentId) : item.targetStudentId;
+    let skill_ratings;
+    if (item.mode === 'scores') {
+      const cleanScores = {};
+      const predicates = {};
+      ['keterlibatan_aktif', 'kreatif', 'digital_innovation', 'problem_solving', 'collaboration'].forEach(k => {
+        const rawVal = item.scores?.[k];
+        if (rawVal !== null && rawVal !== undefined && rawVal !== '' && Number.isFinite(Number(rawVal))) {
+          const numVal = Math.min(100, Math.max(0, parseInt(rawVal, 10)));
+          cleanScores[k] = numVal;
+          predicates[k] = getScorePredicate(numVal);
+        }
+      });
+      skill_ratings = {
+        _format: 'sd',
+        _explicitMode: 'scores',
+        scores: cleanScores,
+        predicates,
+      };
+    } else {
+      skill_ratings = { ...item.checklistRatings };
+    }
+    if (item.facilitators) skill_ratings._custom_tutors = item.facilitators;
+
+    const itemTerm = term;
+    const cacheKey = `${studentUuid}_${itemTerm}`;
+    const existingRecord = state.studentReportsCache?.[cacheKey] || state.studentReportsCache?.[`${item.targetStudentId}_${itemTerm}`];
+    const payload = {
+      student_id: studentUuid,
+      term: itemTerm,
+      learning_objectives: Array.isArray(item.learningObjectives) ? item.learningObjectives.filter(Boolean) : [],
+      skill_ratings,
+      development_notes: item.developmentNotes || '',
+      attendance_percentage: item.attendance || '',
+      updated_at: new Date().toISOString(),
+    };
+    if (existingRecord && existingRecord.id && !String(existingRecord.id).startsWith('local-')) {
+      payload.id = existingRecord.id;
+    }
+
+    let savedRecord = null;
+    try {
+      if (typeof sb !== 'undefined' && sb) {
+        const { data, error } = await sb.from('student_reports')
+          .upsert(payload, { onConflict: 'student_id,term' })
+          .select()
+          .single();
+        if (error) throw error;
+        savedRecord = data || payload;
+      } else {
+        savedRecord = { ...payload, id: payload.id || `local-${Date.now()}` };
+      }
+    } catch (err) {
+      console.warn('[Import Save] Supabase upsert fallback for', item.studentName, err);
+      savedRecord = { ...payload, id: payload.id || `local-${Date.now()}` };
+    }
+
+    if (!state.studentReportsCache) state.studentReportsCache = {};
+    state.studentReportsCache[cacheKey] = savedRecord;
+    state.studentReportsCache[`${item.targetStudentId}_${itemTerm}`] = savedRecord;
+    if (Array.isArray(state.allStudentReports)) {
+      const idxInAll = state.allStudentReports.findIndex(r => r.student_id === studentUuid && r.term === itemTerm);
+      if (idxInAll >= 0) state.allStudentReports[idxInAll] = savedRecord;
+      else state.allStudentReports.unshift(savedRecord);
+    }
+    if (!firstSavedTarget) firstSavedTarget = item.targetStudentId;
+    savedCount++;
+  }
+
+  if (typeof loadSchoolReportDataFromSupabase === 'function') {
+    await loadSchoolReportDataFromSupabase(true).catch(() => { });
+  }
+  if (firstSavedTarget) {
+    state.reportSelectedTerm = term;
+    state.reportSelectedStudentId = firstSavedTarget;
+    const savedStuObj = getImportStudentById(firstSavedTarget);
+    if (savedStuObj && typeof getStudentSchoolKey === 'function') {
+      state.reportSelectedSchool = getStudentSchoolKey(savedStuObj);
+    }
+    const termSel = document.getElementById('report-term-select');
+    if (termSel) termSel.value = term;
+  }
+  closeModal('modal-import-report');
+  if (typeof renderStudentReport === 'function') renderStudentReport();
+  if (typeof renderStudentReportContent === 'function') renderStudentReportContent();
+  if (state.currentView === 'schoolReport' && typeof renderSchoolReport === 'function') renderSchoolReport();
+  showToast(
+    state.lang === 'id'
+      ? `${savedCount} dari ${toSave.length} rapor berhasil diimport & disimpan.`
+      : `${savedCount} of ${toSave.length} reports imported & saved.`,
+    '✅'
+  );
+}
+
+window.SCHOOL_LOGO_ASSETS = SCHOOL_LOGO_ASSETS;
+window.getSchoolLogoUrl = getSchoolLogoUrl;
+window.buildSchoolLogoHtml = buildSchoolLogoHtml;
+window.openImportTargetStudentDropdown = openImportTargetStudentDropdown;
+window.filterImportTargetStudentOptions = filterImportTargetStudentOptions;
+window.selectImportTargetStudent = selectImportTargetStudent;
+window.openImportPreviewStudentDropdown = openImportPreviewStudentDropdown;
+window.filterImportPreviewStudent = filterImportPreviewStudent;
+window.selectImportPreviewStudent = selectImportPreviewStudent;
+window.openImportReportModal = openImportReportModal;
+window.toggleImportStudentPicker = toggleImportStudentPicker;
+window.copyChecklistJsonPrompt = copyChecklistJsonPrompt;
+window.parseUnifiedReportJsonPayload = parseUnifiedReportJsonPayload;
+window.parseChecklistJsonPayload = parseChecklistJsonPayload;
+window.handleImportJsonFileSelect = handleImportJsonFileSelect;
+window.parseAndPreviewImportJson = parseAndPreviewImportJson;
+window.renderImportPreviewList = renderImportPreviewList;
+window.commitImportedReports = commitImportedReports;
+window.importReportState = importReportState;
+
+// ============================================================
 // STARTUP LIFECYCLE: Enforce starting at the Login Screen
 document.addEventListener('DOMContentLoaded', () => {
   initGlobalModalInteractions();
@@ -14631,7 +15623,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // Observation photo drag and drop initializer
   initObsPhotoDropzone();
   updatePhotoToggleUI();
-  restoreSchoolSession();
+  // Always start on the login screen at initial load (do not auto-jump into school dashboard)
+  try {
+    localStorage.removeItem(SCHOOL_SESSION_STORAGE_KEY);
+  } catch (_) { }
 });
 
 // Immediate initialization if already loaded

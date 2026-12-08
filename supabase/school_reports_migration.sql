@@ -87,12 +87,29 @@ CREATE TABLE IF NOT EXISTS public.school_accounts (
     full_name TEXT NOT NULL,
     school_id UUID REFERENCES public.schools(id) ON DELETE CASCADE,
     school_key TEXT,
+    payment_status TEXT NOT NULL DEFAULT 'unpaid',
+    payment_updated_at TIMESTAMPTZ,
+    payment_note TEXT,
     is_active BOOLEAN NOT NULL DEFAULT true,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
 ALTER TABLE public.school_accounts
-    ADD COLUMN IF NOT EXISTS password TEXT DEFAULT 'plego123';
+    ADD COLUMN IF NOT EXISTS password TEXT DEFAULT 'plego123',
+    ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'unpaid',
+    ADD COLUMN IF NOT EXISTS payment_updated_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS payment_note TEXT;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'school_accounts_payment_status_check'
+    ) THEN
+        ALTER TABLE public.school_accounts
+            ADD CONSTRAINT school_accounts_payment_status_check
+            CHECK (payment_status IN ('unpaid', 'pending', 'paid'));
+    END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS idx_school_accounts_auth_id ON public.school_accounts (auth_id);
 CREATE INDEX IF NOT EXISTS idx_school_accounts_school_id ON public.school_accounts (school_id);
